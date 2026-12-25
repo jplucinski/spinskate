@@ -1,16 +1,18 @@
 # Spinskate
 
-A browser skateboarding game for phones. The phone is the board: you play by moving it, without touching the screen.
+A browser skateboarding game for phones. The phone is the board: you ride by moving it, without touching the screen.
 
 The whole game is one file, `index.html`, with no dependencies and no build step. The only thing it loads is the Archivo font.
 
 ## Running it
 
-Open the page on a phone in Safari or Chrome. Motion sensors only work over HTTPS, for example on GitHub Pages. Safari on iPhone needs one tap to allow the sensor.
+Open the page on a phone in Safari or Chrome. Motion sensors only work over HTTPS, for example on GitHub Pages. Safari on iPhone asks for the sensor when you press Play.
 
-1. Hold the phone upright or sideways to pick the layout.
-2. Lay it flat and keep it still. The run starts by itself.
-3. During the countdown, tilt the phone left for regular or right for goofy, then level it. The game remembers your stance.
+1. In the menu, pick a spot and your stance, regular or goofy. The game remembers both and keeps your best score for each spot.
+2. Press Play, then hold the phone upright or sideways to pick the layout.
+3. Lay it flat and keep it still. The countdown starts by itself, and from there you play without touching the screen.
+
+Stand the phone up to pause. The pause and result screens have a button back to the menu.
 
 It helps to turn on rotation lock on the phone.
 
@@ -33,7 +35,6 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Back to flat | Land |
 | Quick down-up, or a knock on the phone | Stomp the landing, required off stairs |
 | Phone upright | Pause |
-| Shake in the menu or on pause | Switch between flat and street |
 
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 

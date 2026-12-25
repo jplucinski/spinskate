@@ -28,26 +28,35 @@ p{margin:0;max-width:34em}
 .land #pop{top:6%;left:190px;right:190px}
 #score,#hint{background:var(--bg);border-radius:12px;padding:8px 12px;margin:-6px}
 #pop b{display:table;margin:0 auto;background:var(--bg);border-radius:12px;padding:4px 14px 6px;font-size:clamp(26px,8vmin,38px);font-weight:900;font-stretch:125%;line-height:1.05;color:var(--hot)}
-#pop span{display:table;margin:-4px auto 0;background:var(--bg);border-radius:10px;padding:2px 12px 5px;font-weight:700}#pop span:empty{display:none}
+#pop span{display:table;margin:-4px auto 0;background:var(--bg);border-radius:10px;padding:2px 12px 5px;font-weight:700}#pop span:empty,#pop b:empty{display:none}
 #bar{position:absolute;left:0;right:0;bottom:4px;height:2px;background:var(--soft)}
 #bar i{position:absolute;left:0;top:-1px;height:4px;background:var(--hot)}
 .card{position:absolute;inset:0;padding:22px;display:flex;flex-direction:column;gap:12px}
-#menu{justify-content:space-between;background:linear-gradient(var(--bg) 24%,transparent 44%)}
-#stage:not(.land) #menu>div:last-child{background:var(--bg);box-shadow:0 0 24px 24px var(--bg)}
-#menu>div,#end>div{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
-.land #menu{background:linear-gradient(90deg,var(--bg) 40%,transparent 75%);padding-right:44%;justify-content:center}
-.land #menu>div{gap:8px}
-.land h1{font-size:32px}.land #lead{display:none}.land #menu li{font-size:15px;line-height:1.3}
+#menu{justify-content:space-between;background:linear-gradient(var(--bg) 22%,transparent 40%,transparent 46%,var(--bg) 62%)}
+#menu>div{display:flex;flex-direction:column;gap:10px}#end>div{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+#lead{font-weight:600}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:2px solid var(--line);border-radius:24px;overflow:hidden}
+.seg button{min-height:44px;border-radius:0;background:none;color:var(--line);padding:0 12px}.seg button[aria-pressed=true]{background:var(--line);color:var(--bg)}
+#spots{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#spots button{min-height:46px;padding:4px 12px;border-radius:12px;font-size:15px;line-height:1.15;text-align:left}
+#spots button small{display:block;font-size:12px;font-weight:600}
+#spots button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--line)}
+.row{display:flex;gap:8px;flex-wrap:wrap}#play{flex:1}
+.ghost{background:var(--bg);color:var(--line);box-shadow:inset 0 0 0 2px var(--line)}
+#msg{font-weight:700;background:var(--bg)}
+#how{background:var(--bg);justify-content:space-between;overflow:auto}#how button{align-self:flex-start}
+.land #menu{background:linear-gradient(90deg,var(--bg) 78%,transparent);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:24px;padding:16px 22px;align-content:center;align-items:center}
+.land h1{font-size:32px}.land #how{padding:14px 22px;gap:6px}.land #how li{font-size:15px;line-height:1.3}.land #how h2{font-size:24px}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 li b{font-weight:800}
-button{font:800 18px Archivo,Arial,sans-serif;min-height:52px;padding:0 24px;border:0;border-radius:26px;background:var(--hot);color:var(--bg);cursor:pointer}
+button{font:800 18px Archivo,Arial,sans-serif;min-height:52px;padding:0 24px;border:0;border-radius:26px;background:var(--hot);color:var(--bg);cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
 .go{display:flex;align-items:center;gap:12px;font-weight:700}
 .ring{width:44px;height:44px;flex:none;transform:rotate(-90deg)}
 .ring circle{fill:none;stroke:var(--soft);stroke-width:4}.ring circle+circle{stroke:var(--hot);stroke-dasharray:113;stroke-dashoffset:113}
 #big{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;justify-items:center;padding:24px}
 #big b{font-size:min(34vmin,150px);font-weight:900;font-stretch:125%;line-height:.9}
-#big p{background:var(--bg);border-radius:12px;padding:4px 14px;font-weight:700}#big.txt{align-content:center}#big.txt b,#big.txt p{background:var(--bg);border-radius:12px;padding:6px 14px}#big.txt b{font-size:clamp(28px,9vmin,44px);line-height:1}
+#big p{background:var(--bg);border-radius:12px;padding:4px 14px;font-weight:700}#big.txt{align-content:center}#big .row{justify-content:center;margin-top:8px}#big.txt b,#big.txt p{background:var(--bg);border-radius:12px;padding:6px 14px}#big.txt b{font-size:clamp(28px,9vmin,44px);line-height:1}
 #end{justify-content:space-between}#end .go{flex-direction:row;align-items:center;background:var(--bg);padding:8px 18px 8px 8px;border-radius:30px}
 .nums{display:flex;flex-wrap:wrap;gap:8px 24px}.nums div{font-size:14px}.nums b{display:block;white-space:nowrap;font-size:30px;font-weight:900;font-stretch:115%;line-height:1.1;font-variant-numeric:tabular-nums}
 .land #end{padding:16px 22px}
@@ -66,27 +75,36 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
     <div id="bar"><i></i></div>
   </div>
   <section id="menu" class="card">
-    <div><h1>Spinskate</h1><p id="lead">Your phone is the skateboard. Move it to play, no touching.</p></div>
     <div>
-      <ul id="rules">
-        <li><b>Back foot:</b> tip the phone back onto the tail</li>
-        <li><b>Front foot:</b> quick flick forward</li>
-        <li><b>Flips, steering:</b> slide the phone sideways</li>
-        <li><b>Shuvit:</b> tap the tail while spinning the phone</li>
-        <li><b>Grinds, slides:</b> hold a tilt on the rail</li>
-        <li><b>Landing:</b> go flat. Off stairs, a quick down-up</li>
-        <li><b>Stance:</b> at the countdown, tilt left or right</li>
-        <li><b>Portrait or landscape:</b> turn it, then lay it flat</li>
-      </ul>
-      <button id="on" hidden>Turn on motion sensor</button>
-      <div class="go" id="go"><svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18"/></svg><span id="gotxt">Looking for the motion sensor…</span></div>
-      <p id="again" hidden></p>
+      <h1>Spinskate</h1>
+      <p id="lead">Your phone is the skateboard.</p>
+      <div class="seg" id="stance" role="group" aria-label="Stance"><button data-m="1">Regular</button><button data-m="-1">Goofy</button></div>
+      <p id="msg" role="status" hidden></p>
+    </div>
+    <div>
+      <div id="spots" role="group" aria-label="Spot"></div>
+      <div class="row"><button id="play">Play</button><button id="howto" class="ghost">How to play</button></div>
     </div>
   </section>
-  <div id="big" hidden><b></b><p></p></div>
+  <section id="how" class="card" hidden>
+    <h2>How to play</h2>
+    <ul id="rules">
+      <li><b>Start:</b> press Play, then lay the phone flat</li>
+      <li><b>Ollie:</b> tip the phone back onto the tail, then flick forward</li>
+      <li><b>Flips, steering:</b> slide the phone sideways</li>
+      <li><b>Shuvit:</b> tap the tail while spinning the phone</li>
+      <li><b>Grinds, slides:</b> hold a tilt on the rail</li>
+      <li><b>Landing:</b> go flat. Off stairs, a quick down-up</li>
+      <li><b>Pause:</b> stand the phone up</li>
+      <li><b>Landscape:</b> turn the phone before you lay it flat</li>
+    </ul>
+    <button id="back">Back</button>
+  </section>
+  <div id="big" hidden><b></b><p></p><div class="row" id="bigrow"><button class="ghost tomenu">Menu</button></div></div>
   <section id="end" class="card" hidden>
     <div><h2></h2><div class="nums"></div></div>
     <div class="go"><svg class="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18"/></svg><span></span></div>
+    <button class="ghost tomenu">Menu</button>
   </section>
 </div>
 <script>
@@ -141,10 +159,9 @@ function course(s){const hl=s.hill?terrain(s.hill):null,V=x=>spd(x,s,hl);let x=s
   if(type==='stairs')b-=o.h;x+=len+V(x)*2.9;return o});return{obs,hl,len:s.train?Infinity:x+2}}
 
 /* ---------- State ---------- */
-let mode='menu',demo=true,spot=0,street=1,best=0,g,time=0,R=null,land=false,W=0,H=0,cw=0,ch=0;
-try{spot=clamp(+localStorage.npAt2||0,0,7);street=clamp(+localStorage.npStreet2||1,1,7);best=+localStorage.npBest||0;M=localStorage.npGoofy==='1'?-1:1}catch{}
-let total=0;
-const save=()=>{try{localStorage.npAt2=spot;localStorage.npStreet2=street;localStorage.npBest=best;localStorage.npGoofy=M<0?1:0}catch{}};
+let mode='menu',demo=true,spot=0,bests={},g,time=0,R=null,land=false,W=0,H=0,cw=0,ch=0;
+try{spot=clamp(+localStorage.npAt2||0,0,7);M=localStorage.npGoofy==='1'?-1:1;const b=JSON.parse(localStorage.npBests||'{}');for(let i=0;i<8;i++)if(b[i]>0)bests[i]=+b[i]}catch{}
+const save=()=>{try{localStorage.npAt2=spot;localStorage.npBests=JSON.stringify(bests);localStorage.npGoofy=M<0?1:0}catch{}};
 function newRun(i){const s=SPOTS[i],c=course(s);
  g={s,i,obs:c.obs,hl:c.hl,car:46,crest:0,len:c.len,x:0,z:0,vz:0,st:'roll',cam:0,cz:0,y:0,vy:0,ty:0,tr:s.train?{i:0,hit:0,miss:0}:null,trick:null,popX:0,air:0,landT:9,flatT:0,bad:0,ob:null,pose:'0,0',poseT:0,
   combo:[],score:0,used:{},bails:0,bailT:0,path:[[0,0,0]],marks:[],msg:0,yaw:0,manual:null,safe:0,botAt:null};
@@ -152,7 +169,7 @@ function newRun(i){const s=SPOTS[i],c=course(s);
 
 /* ---------- Sensors: acceleration including gravity, plus the flat rotation angle for shuvits ---------- */
 const S={ok:false,sign:/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1)?-1:1,
- G:[0,0,9.81],F:[0,0],n:[0,0],t:0,flat:0,up:0,flip:0,win:null,load:null,px:0,pk:[0,0],gyro:null,yaw:0,y0:0,tw:0,w:0,ws:0,al:null,yt:0,lastPop:-9,shakes:[],f:0,l:0};
+ G:[0,0,9.81],F:[0,0],n:[0,0],t:0,flat:0,up:0,flip:0,win:null,load:null,px:0,pk:[0,0],gyro:null,yaw:0,y0:0,tw:0,w:0,ws:0,al:null,yt:0,lastPop:-9,f:0,l:0};
 /* Flat rotation (axis perpendicular to the screen): an accelerometer cannot see it, so the angle comes from deviceorientation. Positive = counterclockwise */
 const TW={scoop:20*Math.PI/180,deep:50*Math.PI/180};
 addEventListener('deviceorientation',e=>{if(e.alpha==null)return;const now=performance.now()/1000;
@@ -189,7 +206,7 @@ function lateral(raw,dt,now){
 function onMotion(e){
  const q=e.accelerationIncludingGravity;if(!q||q.x==null||q.z==null)return;
  const now=performance.now()/1000,dt=clamp(now-S.t,.001,.05);S.t=now;
- if(!S.ok){S.ok=true;ready()}
+ if(!S.ok){S.ok=true}
  const a=[q.x*S.sign,q.y*S.sign,q.z*S.sign],k=1-Math.exp(-dt/.07),kf=1-Math.exp(-dt/.04);
  const mag=Math.hypot(...a),den=9.81 /* constant g: sideways motion must not distort the front/back tilt */;
  for(let i=0;i<3;i++)S.G[i]+=(a[i]-S.G[i])*k;
@@ -204,8 +221,6 @@ function onMotion(e){
  /* portrait/landscape is only picked in the menu and on pause, with the phone held still; it is locked while riding */
  S.hold=(mode==='menu'||mode==='pause')&&quiet&&Math.hypot(G[0],G[1])>6&&Math.abs(mag-9.81)<1.5?(S.hold||0)+dt:0;
  if(S.hold>.45){const r=(Math.round(Math.atan2(G[0],G[1])/(Math.PI/2))*90+360)%360;if(r!==R){R=r;layout()}}
- if((mode==='menu'||mode==='pause')&&mag>17&&now>(S.calm||0)&&now-(S.shakes.at(-1)||0)>.09){S.shakes=S.shakes.filter(t=>now-t<1.6);S.shakes.push(now);
-  if(S.shakes.length>4){S.shakes=[];S.calm=now+1.8;S.flat=0;spot=spot?0:street;save();newRun(spot);hap('task');if(mode==='menu')ready();else pause()}}
  /* stomp: a quick up-down of the phone, or a knock on it, seen as a jolt along gravity; only listened for while dropping off stairs */
  if(mode==='run'&&!demo&&g.st==='air'&&g.drop&&!g.stomp&&now>(S.mute||0)&&(g.vz<0||g.wt)&&Math.abs(dot3(a,G)/gm-gm)>TH.stomp){g.stomp=g.air||.01;hap('pop',.6)}
  const A=axes(),d=[clamp(G[0]/9.81,-1,1)-S.n[0],clamp(G[1]/9.81,-1,1)-S.n[1]];
@@ -573,19 +588,25 @@ function layout(){let A=(screen.orientation?.angle??window.orientation??0);W=inn
  cw=sw?H:W;ch=sw?W:H;land=cw>ch;const s=$('#stage');s.style.width=cw+'px';s.style.height=ch+'px';s.style.transform=`translate(-50%,-50%) rotate(${th}deg)`;s.className=land?'land':'';
  const d=Math.min(devicePixelRatio||1,2.5);cv.width=cw*d;cv.height=ch*d;if(R==null)R=A}
 addEventListener('resize',layout);screen.orientation?.addEventListener?.('change',layout);
-function ready(){if(!S.ok)return;show('#on',false);show('#go',true);show('#again',true);$('#again').textContent=spot?'Shake to go back to flat.':'Shake to go straight to street.';$('#gotxt').textContent='Lay the phone flat and keep it still. Start: '+SPOTS[spot].n}
-let cnt=0,lean=0,held=0;
-/* stance is picked in the countdown: hold a tilt to the left for regular, to the right for goofy. The count waits until the phone is flat again */
-function stance(dt){const l=Math.abs(S.l)>.25&&Math.abs(S.l)>Math.abs(S.f)?Math.sign(S.l):0;lean=l&&l!==M?lean+dt:0;
- if(lean>.3){M=l;lean=0;cnt=3;save();hap('task')}
+/* menu: spot cards in the colours of each spot; the one picked plays behind the menu */
+const cards=SPOTS.map((q,i)=>{const b=document.createElement('button'),t=document.createElement('small');b.append(q.n,t);b.style.background=q.p.sky;b.style.color=q.p.ink;b.onclick=()=>{spot=i;save();newRun(i);menu()};$('#spots').append(b);return b});
+function menu(){cards.forEach((b,i)=>{b.setAttribute('aria-pressed',i===spot);b.lastChild.textContent=bests[i]?'Best '+bests[i].toLocaleString('en'):i?'':'Learn the tricks'});
+ document.querySelectorAll('#stance button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.m===M))}
+function toMenu(){mode='menu';demo=true;S.win=S.load=null;S.f=S.l=S.px=S.tw=0;show('#hud',false);show('#big',false);show('#end',false);show('#msg',false);show('#menu',true);newRun(spot);say('');menu()}
+document.querySelectorAll('#stance button').forEach(b=>b.onclick=()=>{M=+b.dataset.m;save();menu()});
+document.querySelectorAll('.tomenu').forEach(b=>b.onclick=toMenu);
+$('#howto').onclick=()=>{show('#menu',false);show('#how',true)};$('#back').onclick=()=>{show('#how',false);show('#menu',true)};
+let cnt=0,held=0;
+/* the count waits until the phone is flat */
+function level(dt){
  if(Math.hypot(S.f,S.l)>.17){cnt=Math.max(cnt,1);if((held+=dt)>4){held=0;calibrate()}}else held=0;
- $('#big p').textContent=(M>0?'Regular. Tilt right for goofy':'Goofy. Tilt left for regular')}
-function count(){calibrate();mode='count';cnt=3;lean=held=0;if(!S.gyro)S.gyro=false;show('#menu',false);show('#end',false);show('#hud',true);show('#big',true);$('#big').className=''}
-function finish(){if(demo)return newRun((g.i+1)%8);
- mode='end';g.endAt=time;S.flat=0;const n=g.tr?g.s.train.length:g.obs.length,d=g.tr?n:g.obs.filter(o=>o.done).length,need=Math.ceil(n/2),ok=d>=need,last=spot===7;total+=ok&&!g.tr?g.score:0;const rec=total>best;if(rec)best=total;
- $('#end h2').textContent=ok?(g.tr?'Flat mastered':last?'Whole line done':'Cleared: '+g.s.n):'Try again: '+g.s.n;
- $('#end .nums').replaceChildren(...[[g.score.toLocaleString('en'),'points'],[d+' of '+n,g.tr?'tricks':'tasks'],[g.bails,'slams'],[best.toLocaleString('en'),rec&&ok?'new record':'line record']].map(([a,b])=>{const e=document.createElement('div'),q=document.createElement('b');q.textContent=a;e.append(q,b);return e}));
- if(ok){spot=last?1:spot+1;street=spot;if(last)g.reset=true}
+ $('#big p').textContent=g.s.n+', '+(M>0?'regular':'goofy')}
+function count(){calibrate();mode='count';cnt=3;held=0;if(!S.gyro)S.gyro=false;show('#menu',false);show('#end',false);show('#hud',true);show('#big',true);show('#bigrow',false);$('#big').className=''}
+function finish(){if(demo)return newRun(spot);
+ mode='end';g.endAt=time;S.flat=0;const n=g.tr?g.s.train.length:g.obs.length,d=g.tr?n:g.obs.filter(o=>o.done).length,need=Math.ceil(n/2),ok=d>=need,last=spot===7;rec=g.score>(bests[spot]||0);if(rec)bests[spot]=g.score;
+ $('#end h2').textContent=ok?(g.tr?'Flat mastered':last?'Last spot done':'Cleared: '+g.s.n):'Try again: '+g.s.n;
+ $('#end .nums').replaceChildren(...[[g.score.toLocaleString('en'),'points'],[d+' of '+n,g.tr?'tricks':'tasks'],[g.bails,'slams'],[(bests[spot]||0).toLocaleString('en'),rec?'new best':'best here']].map(([a,b])=>{const e=document.createElement('div'),q=document.createElement('b');q.textContent=a;e.append(q,b);return e}));
+ if(ok)spot=last?1:spot+1;
  $('#end .go span').textContent=ok?'Keep it flat. Next: '+SPOTS[spot].n:`You need ${need} tasks. Keep it flat to retry.`;save();show('#hud',false);show('#end',true)}
 function hud(){const b=$('#score b'),c=g.combo.length?comboPts():0;b.textContent=g.score.toLocaleString('en');$('#score span').textContent=c?`+${c} (×${g.combo.length})`:g.s.n;
  $('#pop').style.opacity=g.msg<1.5?1:0;const T=g.tr,n=T&&g.s.train.length;$('#bar i').style.width=(T?(T.i+T.hit/2)/n:clamp(g.x/g.len,0,1))*100+'%';
@@ -600,32 +621,35 @@ let perms=null,lock=null;
 const D=window.DeviceMotionEvent;
 addEventListener('devicemotion',onMotion);
 if(window.claude?.use)claude.use('permissions').then(p=>perms=p).catch(()=>{});
-setTimeout(()=>{if(S.ok)return;if(D&&(navigator.maxTouchPoints>0||D.requestPermission)){show('#on',true);show('#go',false)}else nosensor()},1200);
-function nosensor(){show('#on',false);show('#go',true);$('#gotxt').textContent=navigator.maxTouchPoints>0?'No sensor data. Open this page in Safari or Chrome, not in an app, and allow motion.':'Open this page on a phone. A computer has no motion sensor.'}
-$('#on').onclick=async()=>{audio();$('#on').disabled=true;
- try{let st=null;try{st=perms&&await perms.state('motion')}catch{}
-  if(perms&&st!=='granted'&&st!=='unavailable')await perms.request(['motion']);
-  const O=window.DeviceOrientationEvent;if(D.requestPermission)await Promise.all([D.requestPermission(),O?.requestPermission?.().catch(()=>{})])}catch{}
- setTimeout(()=>{$('#on').disabled=false;if(!S.ok){nosensor();show('#on',true)}},1300)};
+const nosensor=()=>{$('#msg').textContent=navigator.maxTouchPoints>0?'No sensor data. Open this page in Safari or Chrome, not in an app, and allow motion.':'Open this page on a phone. A computer has no motion sensor.';show('#msg',true)};
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+$('#play').onclick=async()=>{const b=$('#play');if(b.disabled)return;audio();show('#msg',false);
+ if(!S.ok){b.disabled=true;
+  try{let st=null;try{st=perms&&await perms.state('motion')}catch{}
+   if(perms&&st!=='granted'&&st!=='unavailable')await perms.request(['motion']);
+   const O=window.DeviceOrientationEvent;if(D?.requestPermission)await Promise.all([D.requestPermission(),O?.requestPermission?.().catch(()=>{})])}catch{}
+  for(let i=0;i<13&&!S.ok;i++)await nap(100);b.disabled=false}
+ if(!S.ok)return nosensor();
+ full();demo=false;S.f=S.l=S.px=S.tw=0;S.win=S.load=null;newRun(spot);wake();say('');show('#menu',false);pause('Ready')};
 addEventListener('pointerdown',audio);
 /* Android: full screen with rotation locked, if the browser allows it */
-addEventListener('click',async()=>{if(!S.ok||D.requestPermission||document.fullscreenElement)return;try{await document.documentElement.requestFullscreen();await screen.orientation.lock(screen.orientation.type)}catch{}});
+async function full(){if(D?.requestPermission||document.fullscreenElement)return;try{await document.documentElement.requestFullscreen();await screen.orientation.lock(screen.orientation.type)}catch{}}
 async function wake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 addEventListener('visibilitychange',()=>{if(document.hidden){if(mode==='run'&&!demo)pause()}else if(!demo)wake()});
-function pause(){mode='pause';S.flat=0;S.win=null;const b=$('#big');b.className='txt';b.children[0].textContent='Paused';b.children[1].textContent=`Lay the phone flat to ride: ${g.s.n}. Shake to switch to ${spot?'flat':'street'}.`;show('#big',true)}
+function pause(t='Paused'){mode='pause';S.flat=0;S.win=null;const b=$('#big');b.className='txt';b.children[0].textContent=t;b.children[1].textContent=`Lay the phone flat to ride: ${g.s.n}, ${M>0?'regular':'goofy'}.`;show('#bigrow',true);show('#big',true)}
 
 /* ---------- Loop ---------- */
 let last=0;
 function tick(ms){const now=ms/1000,dt=clamp(now-last,0,.05);last=now;time+=dt;
- if(mode==='menu'){bot();for(let i=0;i<2;i++)if(demo)step(dt/2);if(S.ok){ring($('#go .ring'),S.flat/1.6);if(S.flat>1.6){demo=false;S.f=S.l=S.px=S.tw=0;S.load=null;newRun(spot);wake();count()}}}
- else if(mode==='count'){const p=Math.ceil(cnt);cnt-=dt*1.3;stance(dt);$('#big b').textContent=Math.max(1,p);if(cnt<=0){mode='run';show('#big',false);calibrate();S.win=S.load=null;Object.assign(B,{base:dot(S.G,axes().l),a:0,v:0,s:0,J:0,used:0,pend:null})}}
+ if(mode==='menu'){bot();for(let i=0;i<2;i++)if(demo)step(dt/2);}
+ else if(mode==='count'){const p=Math.ceil(cnt);cnt-=dt*1.3;level(dt);$('#big b').textContent=Math.max(1,p);if(cnt<=0){mode='run';show('#big',false);calibrate();S.win=S.load=null;Object.assign(B,{base:dot(S.G,axes().l),a:0,v:0,s:0,J:0,used:0,pend:null})}}
  else if(mode==='run'){const b=g.st==='air'&&g.trick?.big&&!g.trick.caught;g.show=lerp(g.show||0,b?1:0,1-Math.exp(-dt*(b?16:9)));const h=dt*(1-.42*g.show)/2;step(h);if(mode==='run')step(h);if(mode==='run'&&S.up>.4)pause()}
  else if(mode==='pause'){if(S.flat>1)count()}
- else if(mode==='end'){const t=(time-g.endAt>2.5?S.flat:0)/3;if(time-g.endAt<=2.5)S.flat=0;ring($('#end .ring'),t);if(t>=1){if(g.reset)total=0;newRun(spot);count()}}
+ else if(mode==='end'){const t=(time-g.endAt>2.5?S.flat:0)/3;if(time-g.endAt<=2.5)S.flat=0;ring($('#end .ring'),t);if(t>=1){newRun(spot);count()}}
  g.cam=Math.abs(g.x-g.cam)>.02?lerp(g.cam,g.x,g.st==='bail'||g.landT<.6&&g.x-g.cam>1?1-Math.exp(-dt*7):1-Math.exp(-dt*22)):g.x;
  g.cz=lerp(g.cz,surf(g.cam),1-Math.exp(-dt*6));
  if(mode==='run'||mode==='count')hud();rollSnd();draw();requestAnimationFrame(tick)}
-newRun(spot);layout();requestAnimationFrame(t=>{last=t;tick(t)});
+newRun(spot);menu();layout();requestAnimationFrame(t=>{last=t;tick(t)});
 if(location.hash==='#test')window.T={surf,spd,hill,goal,gest,keyOf,GRIND,poseOf,get M(){return M},set M(v){M=v},sim(i){newRun(i);const r=g;let n=0;while(g===r&&n++<2e4){bot();step(1/120)}return[r.s.n,r.bails,r.score,r.obs.filter(o=>!o.done).map(o=>o.type+' '+o.want)]},get g(){return g},get mode(){return mode},S,OFF,TW,get R(){return R}};
 }
 </script>
