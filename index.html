@@ -37,7 +37,7 @@ p{margin:0;max-width:34em}
 #menu>div,#end>div{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .land #menu{background:linear-gradient(90deg,var(--bg) 40%,transparent 75%);padding-right:44%;justify-content:center}
 .land #menu>div{gap:8px}
-.land h1{font-size:32px}.land #lead{display:none}.land #menu li{font-size:15px}
+.land h1{font-size:32px}.land #lead{display:none}.land #menu li{font-size:15px;line-height:1.3}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 li b{font-weight:800}
 button{font:800 18px Archivo,Arial,sans-serif;min-height:52px;padding:0 24px;border:0;border-radius:26px;background:var(--hot);color:var(--bg);cursor:pointer}
@@ -47,7 +47,7 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
 .ring circle{fill:none;stroke:var(--soft);stroke-width:4}.ring circle+circle{stroke:var(--hot);stroke-dasharray:113;stroke-dashoffset:113}
 #big{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;justify-items:center;padding:24px}
 #big b{font-size:min(34vmin,150px);font-weight:900;font-stretch:125%;line-height:.9}
-#big.txt{align-content:center}#big.txt b,#big.txt p{background:var(--bg);border-radius:12px;padding:6px 14px}#big.txt b{font-size:clamp(28px,9vmin,44px);line-height:1}
+#big p{background:var(--bg);border-radius:12px;padding:4px 14px;font-weight:700}#big.txt{align-content:center}#big.txt b,#big.txt p{background:var(--bg);border-radius:12px;padding:6px 14px}#big.txt b{font-size:clamp(28px,9vmin,44px);line-height:1}
 #end{justify-content:space-between}#end .go{flex-direction:row;align-items:center;background:var(--bg);padding:8px 18px 8px 8px;border-radius:30px}
 .nums{display:flex;flex-wrap:wrap;gap:8px 24px}.nums div{font-size:14px}.nums b{display:block;white-space:nowrap;font-size:30px;font-weight:900;font-stretch:115%;line-height:1.1;font-variant-numeric:tabular-nums}
 .land #end{padding:16px 22px}
@@ -74,7 +74,8 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
         <li><b>Flips, steering:</b> slide the phone sideways</li>
         <li><b>Shuvit:</b> tap the tail while spinning the phone</li>
         <li><b>Grinds, slides:</b> hold a tilt on the rail</li>
-        <li><b>Landing:</b> back to flat. Off stairs, stomp: quick down-up</li>
+        <li><b>Landing:</b> go flat. Off stairs, a quick down-up</li>
+        <li><b>Stance:</b> at the countdown, tilt left or right</li>
         <li><b>Portrait or landscape:</b> turn it, then lay it flat</li>
       </ul>
       <button id="on" hidden>Turn on motion sensor</button>
@@ -93,7 +94,9 @@ button:focus-visible{outline:3px solid var(--line);outline-offset:3px}
 const $=s=>document.querySelector(s),TAU=Math.PI*2;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 
-/* ---------- Tricks: key = "back foot scoop,front foot flick". Scoop 1 = backside (clockwise), -1 = frontside; flick 1 = left, -1 = right ---------- */
+/* ---------- Tricks: key = "back foot scoop,front foot flick". Scoop 1 = backside (clockwise), -1 = frontside; flick 1 = left, -1 = right.
+   Tables are for regular (left foot forward). Goofy is the mirror image: M flips every left/right between the phone and the tables ---------- */
+let M=1;
 const AIR={'0,0':['Ollie',100],'0,1':['Kickflip',300],'0,-1':['Heelflip',300],'1,0':['Pop shuvit',250],'-1,0':['FS shuvit',300],
  '1,1':['Varial kickflip',500],'-1,-1':['Varial heelflip',500],'-1,1':['Hardflip',600],'1,-1':['Inward heelflip',600]};
 const DEEP={'1,0':['360 shuvit',500],'-1,0':['FS 360 shuvit',550],'1,1':['360 flip',900],'-1,-1':['Laser flip',900],'-1,1':['360 hardflip',1100],'1,-1':['360 inward heel',1100]};
@@ -102,7 +105,9 @@ const GRIND={'0,0':['50-50',150],'1,0':['Nosegrind',300],'-1,0':['5-0',250],'0,1
  '1,1':['Noseslide',350],'1,-1':['Crooked',400],'-1,1':['Tailslide',400],'-1,-1':['Smith',400]};
 const keyOf=(T,n)=>Object.keys(T).find(k=>T[k][0]===n);
 /* task name -> gesture: side 1 = tail, -1 = nose (nollie) */
-function gest(n){const side=n.startsWith('Nollie')?-1:1;if(side<0){n=n.slice(7)||'ollie';n=n[0].toUpperCase()+n.slice(1)}const d=!keyOf(AIR,n),[sc,fl]=keyOf(d?DEEP:AIR,n).split(',').map(Number);return{side,sc,fl,deep:d}}
+function gest(n){const side=n.startsWith('Nollie')?-1:1;if(side<0){n=n.slice(7)||'ollie';n=n[0].toUpperCase()+n.slice(1)}const d=!keyOf(AIR,n),[sc,fl]=keyOf(d?DEEP:AIR,n).split(',').map(Number);return{side,sc:sc*M,fl:fl*M,deep:d}}
+/* grind name <-> phone pose */
+const grindOf=k=>{const[f,l]=k.split(',');return GRIND[f+','+l*M]},poseOf=n=>{const[f,l]=keyOf(GRIND,n).split(',').map(Number);return[f,l*M]};
 const nameOf=(n,side)=>side>0?n:n==='Ollie'?'Nollie':'Nollie '+n[0].toLowerCase()+n.slice(1);
 
 /* ---------- Spots: obstacles in order, one line from start to finish ---------- */
@@ -137,9 +142,9 @@ function course(s){const hl=s.hill?terrain(s.hill):null,V=x=>spd(x,s,hl);let x=s
 
 /* ---------- State ---------- */
 let mode='menu',demo=true,spot=0,street=1,best=0,g,time=0,R=null,land=false,W=0,H=0,cw=0,ch=0;
-try{spot=clamp(+localStorage.npAt2||0,0,7);street=clamp(+localStorage.npStreet2||1,1,7);best=+localStorage.npBest||0}catch{}
+try{spot=clamp(+localStorage.npAt2||0,0,7);street=clamp(+localStorage.npStreet2||1,1,7);best=+localStorage.npBest||0;M=localStorage.npGoofy==='1'?-1:1}catch{}
 let total=0;
-const save=()=>{try{localStorage.npAt2=spot;localStorage.npStreet2=street;localStorage.npBest=best}catch{}};
+const save=()=>{try{localStorage.npAt2=spot;localStorage.npStreet2=street;localStorage.npBest=best;localStorage.npGoofy=M<0?1:0}catch{}};
 function newRun(i){const s=SPOTS[i],c=course(s);
  g={s,i,obs:c.obs,hl:c.hl,car:46,crest:0,len:c.len,x:0,z:0,vz:0,st:'roll',cam:0,cz:0,y:0,vy:0,ty:0,tr:s.train?{i:0,hit:0,miss:0}:null,trick:null,popX:0,air:0,landT:9,flatT:0,bad:0,ob:null,pose:'0,0',poseT:0,
   combo:[],score:0,used:{},bails:0,bailT:0,path:[[0,0,0]],marks:[],msg:0,yaw:0,manual:null,safe:0,botAt:null};
@@ -240,7 +245,7 @@ function pop(side,sc,deep,pw=.7){if(g.st==='bail'||g.st==='air')return;g.popX=g.
    Too slow and it is still turning when it meets the ground: slam. Nearly there: sketchy. */
 const turn=(t,d)=>{const u=clamp(t.t/d,0,1);return u*(1.3-.3*u)};
 const late=t=>{if(!t||t.wait)return 0;const a=t.fl?turn(t,t.df):1,b=t.sc?turn(t,t.ds):1,m=Math.min(a,b);t.slow=m<.97?(a<=b?'Flick faster':'Spin faster'):'';return m<.85?t.slow:0};
-function flick(fl,sc,deep,w){const t=g.trick;if(g.st!=='air'||!t?.wait)return;if(sc!=null){t.sc=sc;t.deep=deep&&sc!==0}const k=t.sc+','+fl,d=(t.deep&&DEEP[k])||AIR[k];
+function flick(fl,sc,deep,w){const t=g.trick;if(g.st!=='air'||!t?.wait)return;if(sc!=null){t.sc=sc;t.deep=deep&&sc!==0}const k=t.sc*M+','+fl*M,d=(t.deep&&DEEP[k])||AIR[k];
  Object.assign(t,{name:nameOf(d[0],t.side),pts:d[1]+(t.side<0?150:0),fl,t:0,wait:false,r0:t.ro||0,y0:t.yw||0});
  const a=Math.PI*(t.deep?2:1),J=w?.J??.4,q=w?.5*clamp((J-TH.shove)/.3,0,1)+.5*(w.fs??1):.8;
  t.df=lerp(1.1,.24,q);t.ds=clamp(Math.abs(-t.sc*a-t.y0)/(1.9*(w?.pk||(t.deep?9:5.5))),.2,1.6);t.dur=Math.max(fl?t.df:0,t.sc?t.ds:0,.24);if(fl)hap('flick');say(t.name)}
@@ -289,8 +294,8 @@ function step(dt){
   G.bad=Math.hypot(f,l)>.8?G.bad+dt:0;if(G.bad>.45)return bail('Too much tilt',G.ob);
   const s=G.pose||'0,0',[pf,pl]=s.split(',').map(Number),th=(on)=>on?.19:.27,k=`${f>th(pf>0)?1:f<-th(pf<0)?-1:0},${l>th(pl>0)?1:l<-th(pl<0)?-1:0}`;
   if(k!==G.cand){G.cand=k;G.poseT=0}G.poseT+=dt;
-  if(G.poseT>.2&&k!==G.pose){G.pose=k;G.held=0;G.gr=add(...GRIND[k])}
-  if(G.gr){G.held+=dt;G.gr.pts+=220*dt;if((G.tick=(G.tick||0)+dt)>.1){G.tick=0;hap('grind')}if(G.held>.45&&GRIND[G.pose][0]===G.ob.want)task(G.ob)}
+  if(G.poseT>.2&&k!==G.pose){G.pose=k;G.held=0;G.gr=add(...grindOf(k))}
+  if(G.gr){G.held+=dt;G.gr.pts+=220*dt;if((G.tick=(G.tick||0)+dt)>.1){G.tick=0;hap('grind')}if(G.held>.45&&grindOf(G.pose)[0]===G.ob.want)task(G.ob)}
   if(G.x>G.ob.end){G.st='air';G.vz=1.2;G.popX=G.x;G.ob=null;G.air=0}
  }else{
   G.landT+=dt;G.z=surf(G.x);
@@ -310,7 +315,7 @@ function bot(){const o=goal(),e=(f,l,k)=>{if(g.st!=='roll'||g.landT<.9)S.tw*=.9;
   if(g.landT<.9){g.ty=Math.sin(g.x*.35)*.7;return e(0,0,.1)}if(g.landT<1.7){S.tw=lerp(S.tw,-q.sc*(q.deep?1.1:.6),.08);return e(-q.side*.36,0,.15)};pop(q.side,q.sc,q.deep);return flick(q.fl)}
  if(!o)return e(0,0,.15);
  const gr=o.type==='rail'||o.type==='ledge',q=gest(gr?'Ollie':o.want),far=(o.x-g.x)/spd(g.x);
- if(gr&&g.st==='grind'){const[a,b]=keyOf(GRIND,o.want).split(',');return e(a*.4,b*.4,.3)}
+ if(gr&&g.st==='grind'){const[a,b]=poseOf(o.want);return e(a*.4,b*.4,.3)}
  if(g.st==='roll'&&far>0&&far<1){if(far>(gr?.33:.3)){S.tw=lerp(S.tw,-q.sc*(q.deep?1.1:.6),.08);return e(-q.side*.38,0,.15)}
   if(g.botAt!==o){g.botAt=o;pop(q.side,q.sc,q.deep);flick(q.fl)}}
  if(g.st==='air'&&g.air<.14&&g.trick)return e(g.trick.side*.35,g.trick.fl*.4,.35);e(0,0,.15)}
@@ -467,7 +472,7 @@ function gauge(C,cream){if(g.st==='bail'||mode==='end')return;const z=(g.st==='g
  const p=at(S.f,sx);disc(p[0],p[1],z,.2,C.ink>'#8'?'#1d1c1a':C.ink);disc(p[0],p[1],z,.13,cream)}
 /* where the dot should go: press (a) and flick (b); on a grind just the pose */
 function target(){const o=goal(),w=g.tr?g.s.train[g.tr.i]:o?.want;if(!w)return null;const gr=o&&(o.type==='rail'||o.type==='ledge');
- if(gr&&g.st!=='roll'){const[f,l]=keyOf(GRIND,w).split(',').map(Number),k=f&&l?.9:1.05;return{a:[f*k,l*k],b:[0,0],arrow:false,on:false,f,l}}
+ if(gr&&g.st!=='roll'){const[f,l]=poseOf(w),k=f&&l?.9:1.05;return{a:[f*k,l*k],b:[0,0],arrow:false,on:false,f,l}}
  const q=gest(gr?'Ollie':w);return{...q,gr,arrow:true,on:g.st==='air'||S.f*-q.side>.24&&(!q.sc||demo||S.gyro||S.load?.sc===q.sc),a:q.sc&&S.gyro===false?(q.deep?[-q.side*1.13,q.sc*1.13]:[-q.side*.95,q.sc*.92]):[-q.side*1.15,0],b:q.sc&&S.gyro!==false?[q.side*.1,q.fl*1.45]:[q.side*(q.fl?1.05:1.45),q.fl*1.08],spin:q.sc&&!q.fl&&S.gyro!==false}}
 const OUT=[];{const n=9;for(let i=0;i<=n;i++){const t=-Math.PI/2+Math.PI*i/n;OUT.push([.62+.3*Math.cos(t),.27*Math.sin(t)])}for(let i=0;i<=n;i++){const t=Math.PI/2+Math.PI*i/n;OUT.push([-.62+.3*Math.cos(t),.27*Math.sin(t)])}}
 function board(C,cream,wood){
@@ -478,7 +483,7 @@ function board(C,cream,wood){
    else{const u=clamp(t.t/t.dur,0,1),e=turn(t,.24);ro=lerp(t.r0,-t.fl*TAU,t.fl?turn(t,t.df):e);yaw=lerp(t.y0,-t.sc*Math.PI*(t.deep?2:1),t.sc?turn(t,t.ds):e);t.ro=ro;t.yw=yaw;hold=clamp((u-.75)*4,0,1)}}
   pi=g.hit>0?.5*(t?.side||1):clamp(g.vz*.08,-.32,.42)*(t?.side||1)*(1-hold*.35)-tf*hold*.8;if(g.hit>0)z+=.2;ro-=tl*hold*.8}
  else if(m!=='bail'){pi=-tf;ro=-tl*(m==='grind'?.8:.6)}
- const gn=m==='grind'&&g.pose&&GRIND[g.pose][0],slide=gn&&/slide/.test(gn);g.yaw=lerp(g.yaw,slide?1.5*clamp(Math.abs(S.l)/.3,.35,1)*Math.sign(S.l||1):gn==='Crooked'?.45:gn==='Smith'?-.4:m==='roll'?clamp(g.vy/spd(g.x)*1.6,-.5,.5):0,.2);yaw+=g.yaw;
+ const gn=m==='grind'&&g.pose&&grindOf(g.pose)[0],slide=gn&&/slide/.test(gn);g.yaw=lerp(g.yaw,slide?1.5*clamp(Math.abs(S.l)/.3,.35,1)*Math.sign(S.l||1):gn==='Crooked'?.45*M:gn==='Smith'?-.4*M:m==='roll'?clamp(g.vy/spd(g.x)*1.6,-.5,.5):0,.2);yaw+=g.yaw;
  if(m==='roll'&&S.gyro)yaw+=S.tw;
  if(m==='roll')z+=Math.abs(Math.sin(pi))*.45;
  if(m==='bail'){const u=Math.min(g.bailT/.7,1);ro=lerp(g.br||0,g.br<0?-3*Math.PI:3*Math.PI,1-(1-u)*(1-u));yaw=(g.by||0)+u*1.4;z+=Math.max(0,Math.sin(Math.min(g.bailT/.7,1)*Math.PI))*.6}
@@ -491,20 +496,20 @@ function board(C,cream,wood){
  const deck=()=>{const lo=OUT.map(([x,y])=>T(x,y,kick(x)-.035)),hi=OUT.map(([x,y])=>T(x,y,kick(x)+.035)),A=top?lo:hi,E=top?hi:lo;poly(A,wood,wood,2);for(let i=0;i<A.length;i++){const n=(i+1)%A.length;poly([A[i],A[n],E[n],E[i]],wood,wood,1)}
   poly(E,top?grip:'#6f7d45');if(!top){const f=(R,x,c)=>poly(Array.from({length:20},(_,i)=>T(x+R*Math.cos(i/20*TAU),R*Math.sin(i/20*TAU),-.04)),c);f(.21,0,'#e3a13f');f(.13,0,'#b9441f');for(const d of[-1,1])poly([T(.24*d,0,-.04),T(.5*d,.13,-.04),T(.78*d,0,-.04),T(.5*d,-.13,-.04)],cream)}};
  top?(wheels(),deck()):(deck(),wheels());
- /* two shoes, regular stance; the feet slide on the deck along with the phone tilt */
+ /* two shoes, toes right for regular and left for goofy; the feet slide on the deck along with the phone tilt */
  const ld=clamp(-S.f*2.6,-1,1),sl=clamp((m==='grind'?S.l:S.px)*2,-1,1),u=t?t.wait?t.t/.19*.25:.25+.75*clamp(t.t/(t.dur+.06),0,1):0,k=Math.sin(Math.PI*u),on=m==='roll'||m==='grind';
  const spin=t&&!t.wait&&(t.fl||t.sc)&&t.t<t.dur;
  const base=[[.36-Math.max(0,ld)*.16+Math.max(0,-ld)*.34,0],[-.42-Math.max(0,ld)*.34+Math.max(0,-ld)*.16,0]].map(([x,y],i)=>{
   if(on)return T(x,y+sl*(i?.05:.07),.05+kick(x));
-  if(m==='bail'){const q=Math.min(1,g.bailT/.5);return[g.x+x,g.y-.95*q,lerp(z+.3,surf(g.x)+.02,q)+Math.sin(q*Math.PI)*.4]}
+  if(m==='bail'){const q=Math.min(1,g.bailT/.5);return[g.x+x,g.y-.95*q*M,lerp(z+.3,surf(g.x)+.02,q)+Math.sin(q*Math.PI)*.4]}
   const d=t?.side||1,lead=t&&(d>0?i===0:i===1);
   /* flick: the foot slides up the grip to the edge of the nose and leaves right next to the board */
   if(!t||(t.wait&&!lead))return T(x,0,.06+kick(x));
   if(t.wait)return T(x+.3*d*u*4*.8,clamp(S.px*.5,-.2,.2),.06+kick(x+.24*d));
   const clear=spin?(t.fl?.3:.13):.07;return[g.x+x+(lead?.24*d*k:0),g.y+(lead?t.fl*.24:t.sc*.16)*k,z+lift+.05+clear*Math.min(1,k*1.5)]});
- const fy=slide?g.yaw*.35:0;for(const i of land?[1,0]:[0,1])shoe(base[i],fy+(i?-.12:.2)+(i?0:sl*.25),cream)}
+ const fy=slide?g.yaw*.35:0;for(const i of land?[1,0]:[0,1])shoe(base[i],fy+(i?0:sl*.25)+M*((i?-.12:.2)-Math.PI/2),cream)}
 const SOLE=[[-.2,-.085],[-.06,-.075],[.1,-.1],[.24,-.085],[.31,0],[.24,.085],[.1,.1],[-.06,.075],[-.2,.085],[-.24,0]];
-function shoe(p,a,cream){const c=Math.cos(a-Math.PI/2),s=Math.sin(a-Math.PI/2),q=(u,w,h)=>[p[0]+u*c-w*s,p[1]+u*s+w*c,p[2]+h],ring=(k,h)=>SOLE.map(([u,w])=>q(u*k,w*k,h)),su='#8a5a34';
+function shoe(p,a,cream){const c=Math.cos(a),s=Math.sin(a),q=(u,w,h)=>[p[0]+u*c-w*s,p[1]+u*s+w*c,p[2]+h],ring=(k,h)=>SOLE.map(([u,w])=>q(u*k,w*k,h)),su='#8a5a34';
  const hull=(A,B,fill)=>A.map((_,i)=>{const j=(i+1)%A.length;return[A[i],A[j],B[j],B[i]]}).forEach(f=>poly(f,fill,fill,1));
  const s0=ring(1.1,0),s1=ring(1.1,.05),s2=ring(.92,.14),an=[[-.19,-.07],[-.04,-.07],[-.04,.07],[-.19,.07]],a1=an.map(([u,w])=>q(u,w,.14)),a2=an.map(([u,w])=>q(u-.01,w*1.05,.3));
  hull(s0,s1,cream);poly(s1,cream);hull(s1,s2,mix(su,-.18));poly(s2,su);
@@ -529,8 +534,13 @@ function layout(){let A=(screen.orientation?.angle??window.orientation??0);W=inn
  const d=Math.min(devicePixelRatio||1,2.5);cv.width=cw*d;cv.height=ch*d;if(R==null)R=A}
 addEventListener('resize',layout);screen.orientation?.addEventListener?.('change',layout);
 function ready(){if(!S.ok)return;show('#on',false);show('#go',true);show('#again',true);$('#again').textContent=spot?'Shake to go back to flat.':'Shake to go straight to street.';$('#gotxt').textContent='Lay the phone flat and keep it still. Start: '+SPOTS[spot].n}
-let cnt=0;
-function count(){calibrate();mode='count';cnt=3;if(!S.gyro)S.gyro=false;show('#menu',false);show('#end',false);show('#hud',true);show('#big',true);$('#big').className=''}
+let cnt=0,lean=0,held=0;
+/* stance is picked in the countdown: hold a tilt to the left for regular, to the right for goofy. The count waits until the phone is flat again */
+function stance(dt){const l=Math.abs(S.l)>.25&&Math.abs(S.l)>Math.abs(S.f)?Math.sign(S.l):0;lean=l&&l!==M?lean+dt:0;
+ if(lean>.3){M=l;lean=0;cnt=3;save();hap('task')}
+ if(Math.hypot(S.f,S.l)>.17){cnt=Math.max(cnt,1);if((held+=dt)>4){held=0;calibrate()}}else held=0;
+ $('#big p').textContent=(M>0?'Regular. Tilt right for goofy':'Goofy. Tilt left for regular')}
+function count(){calibrate();mode='count';cnt=3;lean=held=0;if(!S.gyro)S.gyro=false;show('#menu',false);show('#end',false);show('#hud',true);show('#big',true);$('#big').className=''}
 function finish(){if(demo)return newRun((g.i+1)%8);
  mode='end';g.endAt=time;S.flat=0;const n=g.tr?g.s.train.length:g.obs.length,d=g.tr?n:g.obs.filter(o=>o.done).length,need=Math.ceil(n/2),ok=d>=need,last=spot===7;total+=ok&&!g.tr?g.score:0;const rec=total>best;if(rec)best=total;
  $('#end h2').textContent=ok?(g.tr?'Flat mastered':last?'Whole line done':'Cleared: '+g.s.n):'Try again: '+g.s.n;
@@ -568,7 +578,7 @@ function pause(){mode='pause';S.flat=0;S.win=null;const b=$('#big');b.className=
 let last=0;
 function tick(ms){const now=ms/1000,dt=clamp(now-last,0,.05);last=now;time+=dt;
  if(mode==='menu'){bot();for(let i=0;i<2;i++)if(demo)step(dt/2);if(S.ok){ring($('#go .ring'),S.flat/1.6);if(S.flat>1.6){demo=false;S.f=S.l=S.px=S.tw=0;S.load=null;newRun(spot);wake();count()}}}
- else if(mode==='count'){const p=Math.ceil(cnt);cnt-=dt*1.3;$('#big b').textContent=Math.max(1,p);$('#big p').textContent=g.x?'':g.s.n;if(cnt<=0){mode='run';show('#big',false);calibrate();S.win=S.load=null;Object.assign(B,{base:dot(S.G,axes().l),a:0,v:0,s:0,J:0,used:0,pend:null})}}
+ else if(mode==='count'){const p=Math.ceil(cnt);cnt-=dt*1.3;stance(dt);$('#big b').textContent=Math.max(1,p);if(cnt<=0){mode='run';show('#big',false);calibrate();S.win=S.load=null;Object.assign(B,{base:dot(S.G,axes().l),a:0,v:0,s:0,J:0,used:0,pend:null})}}
  else if(mode==='run'){step(dt/2);if(mode==='run')step(dt/2);if(mode==='run'&&S.up>.4)pause()}
  else if(mode==='pause'){if(S.flat>1)count()}
  else if(mode==='end'){const t=(time-g.endAt>2.5?S.flat:0)/3;if(time-g.endAt<=2.5)S.flat=0;ring($('#end .ring'),t);if(t>=1){if(g.reset)total=0;newRun(spot);count()}}
@@ -576,7 +586,7 @@ function tick(ms){const now=ms/1000,dt=clamp(now-last,0,.05);last=now;time+=dt;
  g.cz=lerp(g.cz,surf(g.cam),1-Math.exp(-dt*6));
  if(mode==='run'||mode==='count')hud();rollSnd();draw();requestAnimationFrame(tick)}
 newRun(spot);layout();requestAnimationFrame(t=>{last=t;tick(t)});
-if(location.hash==='#test')window.T={surf,spd,hill,goal,gest,keyOf,GRIND,sim(i){newRun(i);const r=g;let n=0;while(g===r&&n++<2e4){bot();step(1/120)}return[r.s.n,r.bails,r.score,r.obs.filter(o=>!o.done).map(o=>o.type+' '+o.want)]},get g(){return g},get mode(){return mode},S,OFF,TW,get R(){return R}};
+if(location.hash==='#test')window.T={surf,spd,hill,goal,gest,keyOf,GRIND,poseOf,get M(){return M},set M(v){M=v},sim(i){newRun(i);const r=g;let n=0;while(g===r&&n++<2e4){bot();step(1/120)}return[r.s.n,r.bails,r.score,r.obs.filter(o=>!o.done).map(o=>o.type+' '+o.want)]},get g(){return g},get mode(){return mode},S,OFF,TW,get R(){return R}};
 }
 </script>
 </body>

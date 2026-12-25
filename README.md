@@ -10,10 +10,13 @@ Open the page on a phone in Safari or Chrome. Motion sensors only work over HTTP
 
 1. Hold the phone upright or sideways to pick the layout.
 2. Lay it flat and keep it still. The run starts by itself.
+3. During the countdown, tilt the phone left for regular or right for goofy, then level it. The game remembers your stance.
 
 It helps to turn on rotation lock on the phone.
 
 ## Controls
+
+The table is for regular, left foot forward. Goofy is the mirror image: swap left and right for flips, shuvits, grinds and slides. Steering stays the same.
 
 | Phone movement | Result |
 |---|---|
