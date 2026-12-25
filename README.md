@@ -2,9 +2,9 @@
 
 A browser skateboarding game for phones. The phone is the board: you ride by moving it, without touching the screen.
 
-The whole game is one file, `index.html`, with no dependencies and no build step. The only thing it loads is the Archivo font.
+It installs to the home screen and works offline. Built with TypeScript and Vite, drawn on a 2D canvas, with no runtime libraries.
 
-## Running it
+## Playing
 
 Open the page on a phone in Safari or Chrome. Motion sensors only work over HTTPS, for example on GitHub Pages. Safari on iPhone asks for the sensor when you press Play.
 
@@ -20,21 +20,21 @@ It helps to turn on rotation lock on the phone.
 
 The table is for regular, left foot forward. Goofy is the mirror image: swap left and right for flips, shuvits, grinds and slides. Steering stays the same.
 
-| Phone movement | Result |
-|---|---|
-| Tip back onto the tail, then flick forward | Ollie |
-| The same, sliding the phone left / right with the flick | Kickflip / heelflip |
-| Tap the tail while spinning the phone flat, right / left | Pop shuvit / FS shuvit |
-| Tap and spin, plus a slide left or right | Varial kickflip, hardflip, varial heelflip, inward heelflip |
-| Spin further | 360 tricks |
-| Tap and spin far, then slide left about a tenth of a second later | 360 flip |
-| Tip forward, then flick back | Nollie |
-| Hold a tilt on an obstacle | Grind or slide, depending on the pose |
-| Hold a tilt while rolling | Manual |
-| Slide sideways while rolling | Steer |
-| Back to flat | Land |
-| Quick down-up, or a knock on the phone | Stomp the landing, required off stairs |
-| Phone upright | Pause |
+| Phone movement                                                    | Result                                                      |
+| ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| Tip back onto the tail, then flick forward                        | Ollie                                                       |
+| The same, sliding the phone left / right with the flick           | Kickflip / heelflip                                         |
+| Tap the tail while spinning the phone flat, right / left          | Pop shuvit / FS shuvit                                      |
+| Tap and spin, plus a slide left or right                          | Varial kickflip, hardflip, varial heelflip, inward heelflip |
+| Spin further                                                      | 360 tricks                                                  |
+| Tap and spin far, then slide left about a tenth of a second later | 360 flip                                                    |
+| Tip forward, then flick back                                      | Nollie                                                      |
+| Hold a tilt on an obstacle                                        | Grind or slide, depending on the pose                       |
+| Hold a tilt while rolling                                         | Manual                                                      |
+| Slide sideways while rolling                                      | Steer                                                       |
+| Back to flat                                                      | Land                                                        |
+| Quick down-up, or a knock on the phone                            | Stomp the landing, required off stairs                      |
+| Phone upright                                                     | Pause                                                       |
 
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
@@ -46,5 +46,47 @@ Flat with a trick trainer, then LA, Philly and SF with stairs, gaps, ledges and 
 
 - Safari on iPhone does not let web pages vibrate the phone. A low speaker thump stands in for it.
 - Shuvits use the phone's orientation sensor. Without it, slide the phone sideways on the tail instead.
-- Gesture thresholds were tuned on a simulated sensor. They are the `TH` and `TW` constants in `index.html`.
-- Adding `#test` to the address exposes a `T` object in the console for testing.
+- Gesture thresholds were tuned on a simulated sensor, not on a real phone.
+
+## Development
+
+Needs Node 22.12 or newer and pnpm.
+
+```sh
+pnpm install
+pnpm dev        # development server
+pnpm check      # everything CI runs: lint, types, unit tests, build, browser tests
+```
+
+| Command             | What it does                                                     |
+| ------------------- | ---------------------------------------------------------------- |
+| `pnpm format`       | Format and fix with Biome                                        |
+| `pnpm test`         | Unit tests: tricks, spots, and full rides with a simulated phone |
+| `pnpm test:e2e`     | Browser tests of the production build; run `pnpm build` first    |
+| `pnpm build`        | Website in `dist/`                                               |
+| `pnpm build:single` | The whole game in one HTML file, `dist-single/index.html`        |
+
+The browser tests need Chromium once: `pnpm exec playwright install chromium`. To use one you already have, set `CHROMIUM_PATH`.
+
+`pnpm dev` serves plain HTTP, where phones do not give out motion data. To try a change on a phone, use the deployed site or put an HTTPS tunnel in front of the server.
+
+### Code
+
+| Folder         | Contents                                                             |
+| -------------- | -------------------------------------------------------------------- |
+| `src/game`     | Rules: tricks, spots, physics, score, coach, demo rider. No DOM      |
+| `src/input`    | Turning sensor data into presses, flicks, slides and spins           |
+| `src/render`   | Drawing: camera, city, obstacles, skateboard                         |
+| `src/audio`    | Sound and haptics                                                    |
+| `src/ui`       | Menu, HUD, screens, layout                                           |
+| `src/platform` | Browser features: sensor permission, storage, full screen, wake lock |
+| `src/core`     | Math, vectors, colours, events                                       |
+| `src/flow.ts`  | The way through the game: menu, pause, countdown, ride, results      |
+
+The rules talk to the rest through typed events in `src/core/events.ts`, so the unit tests ride whole spots without a browser.
+
+Where to change things: spots and colours in `src/game/spots.ts`, gesture sensitivity in `LIMITS` in `src/input/motion.ts`, `SLIDE` in `src/input/slide.ts` and `TWIST` in `src/input/sensor.ts`. Adding `#test` to the address exposes `spinskate` in the console.
+
+### Deployment
+
+`.github/workflows/ci.yml` checks every push and deploys `main` to GitHub Pages. This needs one setting in the repository: Settings, Pages, Source: GitHub Actions.

@@ -1,0 +1,70 @@
+import { on } from '../core/events';
+import { clamp } from '../core/math';
+import { currentGoal, directionName } from '../game/coach';
+import type { Obstacle } from '../game/course';
+import { comboPoints } from '../game/rider';
+import { app, nextObstacle, wantedTrick } from '../game/state';
+import type { Gesture } from '../game/tricks';
+import { sensor } from '../input/sensor';
+import { $, formatScore } from './dom';
+
+const score = $('#score b');
+const combo = $('#score span');
+const hint = $('#hint b');
+const hintDetail = $('#hint span');
+const message = $('#pop');
+const messageTitle = $('#pop b');
+const messageDetail = $('#pop span');
+const progress = $('#bar i');
+
+const MESSAGE_TIME = 1.5;
+
+export function initHud() {
+  on('message', ({ title, detail }) => {
+    messageTitle.textContent = title;
+    messageDetail.textContent = detail;
+  });
+}
+
+function describe({ side, scoop, flip, deep }: Gesture) {
+  const end = side > 0 ? 'tail' : 'nose';
+  if (scoop && sensor.gyro !== false) {
+    const spin = `tap ${end} + spin ${deep ? 'far ' : ''}${directionName(-scoop)}`;
+    return flip ? `${spin}, then slide ${directionName(flip)}` : spin;
+  }
+  const press = scoop ? `${end}, slide ${deep ? 'hard ' : ''}${directionName(scoop)}` : end;
+  return `${press}, flick ${flip ? `+ slide ${directionName(flip)}` : side > 0 ? 'forward' : 'back'}`;
+}
+
+function grindPlace(o?: Obstacle) {
+  if (o?.kind === 'rail') return 'rail';
+  return app.run.spot.city === 'la' ? 'table' : 'ledge';
+}
+
+function currentHint(): [title: string, detail: string] {
+  const g = app.run;
+  if (g.phase === 'air' && g.drop) return ['Stomp', 'quick down-up to land'];
+  const want = wantedTrick();
+  const goal = currentGoal();
+  if (!want || !goal) return [g.training ? 'All done' : 'Finish', ''];
+  if (goal.kind === 'pose') return [want, goal.forward || goal.left ? 'hold the tilt' : 'hold it flat'];
+  const o = nextObstacle();
+  if (goal.toGrind) return [`Ollie to ${grindPlace(o)}`, `then ${want}`];
+  const stomp = o?.kind === 'stairs' ? ', then stomp' : '';
+  const count = g.training ? ` (${g.training.hits} of 2)` : '';
+  return [want, describe(goal.gesture) + stomp + count];
+}
+
+/** Called every frame while riding. */
+export function updateHud() {
+  const g = app.run;
+  score.textContent = formatScore(g.score);
+  const points = g.combo.length ? comboPoints() : 0;
+  combo.textContent = points ? `+${points} (×${g.combo.length})` : g.spot.name;
+  message.style.opacity = g.messageAge < MESSAGE_TIME ? '1' : '0';
+
+  const lessons = g.spot.training?.length ?? 1;
+  const done = g.training ? (g.training.step + g.training.hits / 2) / lessons : clamp(g.x / g.length, 0, 1);
+  progress.style.width = `${done * 100}%`;
+  [hint.textContent, hintDetail.textContent] = currentHint();
+}

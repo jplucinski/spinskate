@@ -1,0 +1,182 @@
+import { CREAM, mix, WOOD } from '../core/color';
+import { lerp } from '../core/math';
+import type { Vec3 } from '../core/vector';
+import { viewport } from '../core/viewport';
+import type { Obstacle } from '../game/course';
+import { type City, type Palette, STEP_LENGTH } from '../game/spots';
+import { app, speedAt } from '../game/state';
+import { box, floor, line, polygon } from './shapes';
+
+/** Half the width of the pavement. */
+export const HALF_ROAD = 1.6;
+
+export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
+  const color = o.done ? palette.sun : palette.obstacle;
+  if (o.x > app.run.x - 0.5) drawRunUp(o, palette);
+  switch (o.kind) {
+    case 'gap':
+      polygon(floor(o.x, o.end, -HALF_ROAD, HALF_ROAD, o.base), mix(palette.wallB, -0.45));
+      polygon(floor(o.x, o.end, HALF_ROAD, 1.25, o.base), mix(palette.wallB, -0.25));
+      break;
+    case 'stairs':
+      drawStairs(o, palette, color);
+      break;
+    case 'box':
+      if (o.index % 2) drawCones(o, palette, color);
+      else drawBox(o, color);
+      break;
+    case 'ledge':
+      drawLedge(o, palette, color, city);
+      break;
+    case 'rail':
+      drawRail(o, color);
+      break;
+  }
+}
+
+/** Arrows where to pop, and two lines leading to them. */
+function drawRunUp(o: Obstacle, palette: Palette) {
+  const z = o.base;
+  const speed = speedAt(o.x);
+  const color = mix(palette.road, -0.3);
+  for (let i = 0; i < 4; i++) {
+    const q = o.x - speed * lerp(0.42, 0.16, i / 3);
+    polygon(
+      [
+        [q - 0.24, -0.7, z],
+        [q, -0.7, z],
+        [q + 0.26, 0, z],
+        [q, 0.7, z],
+        [q - 0.24, 0.7, z],
+        [q + 0.02, 0, z],
+      ],
+      color,
+    );
+  }
+  for (const y of [-1.05, 0.95]) polygon(floor(o.x - speed * 1.1, o.x - speed * 0.5, y, y + 0.1, z), color);
+}
+
+function drawStairs(o: Obstacle, palette: Palette, color: string) {
+  const z = o.base;
+  const bottom = z - o.height;
+  const steps = Math.round(o.length / STEP_LENGTH);
+  const rise = o.height / steps;
+  for (let i = steps - 1; i >= 0; i--) {
+    const q = o.x + i * STEP_LENGTH;
+    box(
+      q,
+      q + STEP_LENGTH,
+      -HALF_ROAD,
+      HALF_ROAD,
+      bottom,
+      z - (i + 1) * rise,
+      mix(palette.road, i % 2 ? -0.16 : -0.24),
+    );
+  }
+  polygon(floor(o.x - 0.16, o.x, -HALF_ROAD, HALF_ROAD, z), color);
+  /* handrail */
+  const y = HALF_ROAD;
+  line([o.x, y, z], [o.x, y, z + 0.75], palette.wallB, 4);
+  line([o.end, y, bottom], [o.end, y, bottom + 0.75], palette.wallB, 4);
+  line([o.x, y, z + 0.75], [o.end, y, bottom + 0.75], palette.wallB, 5);
+}
+
+/** Three traffic cones side by side. */
+function drawCones(o: Obstacle, palette: Palette, color: string) {
+  const z = o.base;
+  const m = (o.x + o.end) / 2;
+  for (const y of [0.55, 0, -0.55]) {
+    const point = (u: number, h: number): Vec3 => (viewport.landscape ? [m + u, y, z + h] : [m, y + u, z + h]);
+    const band = (bottom: number, top: number, h0: number, h1: number, c: string) =>
+      polygon([point(-bottom, h0), point(bottom, h0), point(top, h1), point(-top, h1)], c);
+    box(m - 0.24, m + 0.24, y - 0.24, y + 0.24, z, z + 0.05, mix(palette.mark, -0.2));
+    band(0.17, 0.045, 0.05, 0.56, color);
+    band(0.125, 0.09, 0.2, 0.33, CREAM);
+  }
+}
+
+function drawBox(o: Obstacle, color: string) {
+  box(o.x, o.end, -0.8, 0.8, o.base, o.base + o.height, color);
+  box(o.x - 0.02, o.end + 0.02, -0.82, 0.82, o.base + 0.17, o.base + 0.25, CREAM);
+}
+
+function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
+  const z = o.base;
+  const top = z + o.height;
+  if (city === 'la') {
+    /* schoolyard picnic tables */
+    const count = Math.round(o.length / 3.4);
+    const w = o.length / count;
+    for (let i = count - 1; i >= 0; i--) {
+      const a = o.x + i * w;
+      const b = a + w - 0.06;
+      const bench = mix(color, -0.12);
+      box(a + 0.05, b - 0.05, 0.62, 0.95, z + 0.2, z + 0.28, bench);
+      for (const q of [b - 0.6, a + 0.45]) box(q, q + 0.14, -0.7, 0.7, z, top - 0.09, mix(color, -0.35));
+      box(a, b, -0.5, 0.5, top - 0.09, top, color);
+      box(a + 0.05, b - 0.05, -0.95, -0.62, z + 0.2, z + 0.28, bench);
+    }
+  } else if (city === 'philly') {
+    /* granite with a lighter cap */
+    box(o.x, o.end, -0.6, 0.6, z, top - 0.1, color);
+    box(o.x - 0.05, o.end + 0.05, -0.66, 0.66, top - 0.1, top, mix(palette.road, 0.25));
+  } else if (city === 'sf') {
+    /* concrete waterfront blocks */
+    box(o.x, o.end, -0.6, 0.6, z, top, mix(palette.road, -0.22));
+    for (let q = o.x; q < o.end - 0.2; q += 2.2) box(q, q + 0.09, -0.62, 0.62, z, top + 0.005, mix(palette.road, -0.4));
+  } else if (o.index % 2) {
+    /* wooden bench */
+    for (let i = 4; i >= 0; i--) {
+      const q = lerp(o.x + 0.4, o.end - 0.7, i / 4);
+      box(q, q + 0.3, -0.4, 0.4, z, top - 0.12, palette.wallB);
+    }
+    box(o.x, o.end, -0.55, 0.55, top - 0.12, top, o.done ? palette.sun : WOOD);
+  } else box(o.x, o.end, -0.55, 0.55, z, top, color);
+}
+
+function drawRail(o: Obstacle, color: string) {
+  const top = o.base + o.height;
+  const posts = Math.round(o.length / 3);
+  for (let i = posts; i >= 0; i--) {
+    const q = lerp(o.x + 0.2, o.end - 0.2, i / posts);
+    box(q - 0.05, q + 0.05, -0.05, 0.05, o.base, top - 0.05, mix(color, -0.25));
+  }
+  box(o.x, o.end, -0.07, 0.07, top - 0.1, top, color);
+}
+
+/** Cable car climbing the hill on the other side of the street. */
+export function drawCableCar(x: number) {
+  const length = 3.8;
+  const red = '#8f2f1f';
+  const y0 = 2;
+  const y1 = 3.25;
+  box(x, x + length, y0 + 0.1, y1 - 0.1, 0.12, 0.35, '#3a2c25');
+  box(x, x + length, y0, y1, 0.35, 0.95, red);
+  box(x - 0.02, x + length + 0.02, y0 - 0.02, y1 + 0.02, 0.78, 0.86, '#e8c069');
+  box(x + 0.15, x + length - 0.15, y0 + 0.08, y1 - 0.08, 0.95, 1.75, '#5b3a2a');
+  for (let i = 0; i < 5; i++) {
+    const [a, b, y] = [x + 0.3 + i * 0.68, x + 0.8 + i * 0.68, y0 + 0.07];
+    polygon(
+      [
+        [a, y, 1.05],
+        [b, y, 1.05],
+        [b, y, 1.62],
+        [a, y, 1.62],
+      ],
+      CREAM,
+    );
+  }
+  if (!viewport.landscape)
+    for (const y of [y0 + 0.2, y0 + 0.72])
+      polygon(
+        [
+          [x + 0.13, y, 1.05],
+          [x + 0.13, y + 0.36, 1.05],
+          [x + 0.13, y + 0.36, 1.62],
+          [x + 0.13, y, 1.62],
+        ],
+        CREAM,
+      );
+  box(x - 0.12, x + length + 0.12, y0 - 0.08, y1 + 0.08, 1.75, 1.87, CREAM);
+  box(x + 0.4, x + length - 0.4, y0 + 0.3, y1 - 0.3, 1.87, 2.08, red);
+}

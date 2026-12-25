@@ -1,0 +1,290 @@
+import { emit, playHaptic } from '../core/events';
+import { clamp, ease, lerp } from '../core/math';
+import { dot, dot2, type Vec3 } from '../core/vector';
+import { viewport } from '../core/viewport';
+import { flick, pop } from '../game/rider';
+import { app, wantedTrick } from '../game/state';
+import { gestureFor, isGrind } from '../game/tricks';
+import { boardAxes, type FlickWindow, GRAVITY, now, type Press, sensor, TWIST, tiltFromNeutral } from './sensor';
+import { SLIDE, type Slide, slideDetector } from './slide';
+import { spinOffset } from './spin';
+
+/** Tilts are sines of the angle, times are seconds. */
+const LIMITS = {
+  /** jolt along gravity that counts as a stomp, m/s² */
+  stomp: 3,
+  press: 0.22,
+  /** past level on the other side: the forward flick */
+  cross: 0.05,
+  /** without a gyroscope: a slide this strong on the tail is a 360 */
+  strongSlide: 0.45,
+  flickWindow: 0.27,
+};
+
+interface MotionSample {
+  accelerationIncludingGravity: { x: number | null; y: number | null; z: number | null } | null;
+}
+
+const isPicking = () => app.mode === 'menu' || app.mode === 'pause';
+
+export function onMotion(event: MotionSample) {
+  const raw = event.accelerationIncludingGravity;
+  if (raw?.x == null || raw.z == null) return;
+  const time = now();
+  const dt = clamp(time - sensor.time, 0.001, 0.05);
+  sensor.time = time;
+  sensor.ready = true;
+
+  const accel: Vec3 = [raw.x * sensor.sign, (raw.y ?? 0) * sensor.sign, raw.z * sensor.sign];
+  if (!trackPosition(accel, dt)) return;
+  if (hearsStomp(accel, time)) {
+    app.run.stomp = app.run.airTime || 0.01;
+    playHaptic('pop', 0.6);
+  }
+  if (app.demo) return;
+  readTilt(dt, isQuiet(accel));
+  if (app.mode === 'run') readFeet(accel, dt, time);
+}
+
+/** Which way is down, and is the phone flat, upright or upside down? Returns false when the axes had to be turned over. */
+function trackPosition(accel: Vec3, dt: number) {
+  const k = ease(dt, 0.07);
+  for (let i = 0; i < 3; i++) sensor.gravity[i] += (accel[i] - sensor.gravity[i]) * k;
+  /* constant g: sideways motion must not distort the front/back tilt */
+  const quick = ease(dt, 0.04);
+  for (let i = 0; i < 2; i++) sensor.quickTilt[i] += (accel[i] / GRAVITY - sensor.quickTilt[i]) * quick;
+  const fade = Math.exp(-dt / 1.2);
+  for (let i = 0; i < 2; i++) {
+    sensor.gravityPeak[i] *= fade;
+    if (Math.abs(sensor.gravity[i]) > Math.abs(sensor.gravityPeak[i])) sensor.gravityPeak[i] = sensor.gravity[i];
+  }
+
+  const G = sensor.gravity;
+  const cos = G[2] / (Math.hypot(...G) || 1);
+  const quiet = isQuiet(accel);
+
+  /* the sign of the axes was guessed from the browser; fix it if the guess was wrong */
+  sensor.flippedFor = cos < -0.93 && quiet ? sensor.flippedFor + dt : 0;
+  if (sensor.flippedFor > 0.7) {
+    sensor.sign *= -1;
+    sensor.gravity = [-G[0], -G[1], -G[2]];
+    sensor.quickTilt = [-sensor.quickTilt[0], -sensor.quickTilt[1]];
+    sensor.flippedFor = 0;
+    if (viewport.rotation != null && app.mode === 'menu') viewport.rotation = (viewport.rotation + 180) % 360;
+    emit('orientation');
+    return false;
+  }
+  sensor.flatFor = cos > 0.92 && quiet ? sensor.flatFor + dt : Math.max(0, sensor.flatFor - dt * 3);
+  sensor.uprightFor = cos < 0.42 ? sensor.uprightFor + dt : 0;
+
+  /* portrait/landscape is only picked in the menu and on pause, with the phone held still; it is locked while riding */
+  const still = isPicking() && quiet && Math.hypot(G[0], G[1]) > 6 && Math.abs(Math.hypot(...accel) - GRAVITY) < 1.5;
+  sensor.stillFor = still ? sensor.stillFor + dt : 0;
+  if (sensor.stillFor > 0.45) {
+    const rotation = (Math.round(Math.atan2(G[0], G[1]) / (Math.PI / 2)) * 90 + 360) % 360;
+    if (rotation !== viewport.rotation) {
+      viewport.rotation = rotation;
+      emit('orientation');
+    }
+  }
+  return true;
+}
+
+const isQuiet = (accel: Vec3) => {
+  const G = sensor.gravity;
+  return Math.hypot(accel[0] - G[0], accel[1] - G[1], accel[2] - G[2]) < 1.1;
+};
+
+/** Stomp: a quick up-down of the phone, or a knock on it, seen as a jolt along gravity. Only listened for while dropping off stairs. */
+function hearsStomp(accel: Vec3, time: number) {
+  const g = app.run;
+  if (app.mode !== 'run' || app.demo || g.phase !== 'air' || !g.drop || g.stomp) return false;
+  if (time <= sensor.mutedUntil || !(g.speedZ < 0 || g.stompWait)) return false;
+  const m = Math.hypot(...sensor.gravity) || 1;
+  return Math.abs(dot(accel, sensor.gravity) / m - m) > LIMITS.stomp;
+}
+
+function readTilt(dt: number, quiet: boolean) {
+  const axes = boardAxes();
+  const tilt = tiltFromNeutral();
+  sensor.forward = -dot2(tilt, axes.forward);
+  sensor.left = -dot2(tilt, axes.left);
+  /* the centre re-tunes itself while the phone is nearly level, so it need not be held perfectly */
+  if (app.mode === 'run' && app.run.phase === 'roll' && quiet && Math.hypot(sensor.forward, sensor.left) < 0.08) {
+    sensor.neutral[0] += (tilt[0] * dt) / 4;
+    sensor.neutral[1] += (tilt[1] * dt) / 4;
+  }
+}
+
+/**
+ * Two feet. The back foot presses the tail by tilting, and spinning the phone flat is the scoop.
+ * The front foot flicks forward, with or without a sideways slide.
+ */
+function readFeet(accel: Vec3, dt: number, time: number) {
+  const g = app.run;
+  const axes = boardAxes();
+  const sideways = dot2(accel, axes.left);
+  const slide = rejectSpin(slideDetector.feed(sensor.gyro ? spinOffset.remove(sideways, dt) : sideways, dt, time));
+  const sincePop = time - sensor.lastPop;
+  const forward =
+    -(
+      (sensor.quickTilt[0] - sensor.neutral[0]) * axes.forward[0] +
+      (sensor.quickTilt[1] - sensor.neutral[1]) * axes.forward[1]
+    ) - (sensor.gyro ? spinOffset.centripetal : 0);
+
+  if (sensor.gyro) {
+    if (!sensor.press && !sensor.window && (sensor.spinPeak < 0.7 || sincePop < 0.9))
+      sensor.yawBase += (sensor.yaw - sensor.yawBase) * ease(dt, 0.12);
+    sensor.twist = clamp(sensor.yaw - sensor.yawBase, -2.4, 2.4);
+  }
+  const lean = sensor.gyro
+    ? 0
+    : sensor.press
+      ? sensor.press.scoop * 0.36
+      : sensor.window
+        ? sensor.window.scoop * 0.12
+        : 0;
+  sensor.slide = lerp(sensor.slide, clamp(lean + slideDetector.velocity * 0.95, -0.6, 0.6), ease(dt, 0.05));
+
+  if (sensor.window) return waitForFlick(sensor.window, slide, time);
+
+  if (slide && !sensor.press && g.phase === 'roll') {
+    g.targetY = clamp(g.targetY + slide.dir * slide.impulse * 2.4, -1.05, 1.05);
+    playHaptic('notch');
+  }
+  const canPop = (g.phase === 'roll' && g.sinceLanding > 0.12) || g.phase === 'grind';
+  if (!canPop || sincePop < 0.5) {
+    sensor.press = null;
+    return;
+  }
+  readPress(forward, slide, dt, time);
+}
+
+/** Spinning the phone looks like a small slide, so near a spin a slide has to be stronger to count. */
+function rejectSpin(slide: Slide | null) {
+  if (!slide || !sensor.gyro) return slide;
+  /* close calls during a spin go to the trick being asked for */
+  const want = wantedTrick();
+  const asked = want && !isGrind(want) ? gestureFor(want, app.stance) : null;
+  const strictness = !asked?.scoop ? 1 : asked.flip === slide.dir ? 0.7 : asked.flip ? 1 : 1.5;
+  const perSpin = spinOffset.evidence > 1.5 ? 0.045 : 0.07;
+  return slide.impulse < SLIDE.push + sensor.spinPeak * perSpin * strictness ? null : slide;
+}
+
+function trackTwist(foot: Press | FlickWindow) {
+  const twist = sensor.yaw - foot.yawStart;
+  if (Math.abs(twist) > Math.abs(foot.twist)) foot.twist = twist;
+  foot.peakSpin = Math.max(foot.peakSpin || 0, Math.abs(sensor.spinRate));
+}
+
+/** The board is in the air: collect the slide and the spin, then make the trick. */
+function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
+  if (slide && !w.flip) {
+    w.flip = slide.dir;
+    w.impulse = slide.impulse;
+  }
+  if (!sensor.gyro) {
+    if (w.flip || time > w.end) {
+      sensor.window = null;
+      flick(w.flip, null, w);
+    }
+    return;
+  }
+  trackTwist(w);
+  const twist = Math.abs(w.twist);
+  if (sensor.spinPeak > 2.5 && twist > TWIST.deep * 0.7 && twist < TWIST.deep && !w.extended) {
+    w.extended = true;
+    w.end += 0.08;
+  }
+  if (time > w.end || (w.flip && (time > w.end - 0.12 || twist > TWIST.deep + 0.12))) {
+    sensor.window = null;
+    flick(w.flip, { scoop: twist > TWIST.scoop ? -Math.sign(w.twist) : 0, deep: twist > TWIST.deep }, w);
+  }
+}
+
+/** The back foot: a press, then either a forward flick or a tap with a spin pops the board. */
+function readPress(forward: number, slide: Slide | null, dt: number, time: number) {
+  const press = sensor.press;
+  const side = forward < -LIMITS.press ? 1 : forward > LIMITS.press + 0.05 ? -1 : 0;
+
+  if (press && sensor.gyro) trackTwist(press);
+  if (press && slide) {
+    if (!sensor.gyro && side === press.side) {
+      /* no gyroscope: a slide with the tail down stands in for the scoop */
+      press.scoop = clamp(press.scoop + slide.dir, -1, 1);
+      press.strong = press.scoop !== 0 && slide.impulse > LIMITS.strongSlide;
+      press.peakSpin = slide.impulse * 13;
+      playHaptic('flick');
+    } else if (side !== press.side) {
+      press.flip = slide.dir;
+      press.impulse = slide.impulse;
+    }
+  }
+
+  if (press) {
+    const sinceSeen = time - press.lastSeen;
+    if (press.held >= (press.side > 0 ? 0.12 : 0.2) && sinceSeen < 0.4 && forward * press.side > LIMITS.cross) {
+      const w = openWindow(press, time, LIMITS.flickWindow, clamp(1.3 - sinceSeen / 0.1, 0, 1));
+      w.scoop = press.scoop;
+      w.flip = sensor.gyro ? press.flip : 0;
+      w.impulse = press.impulse;
+      const speed = clamp(1.1 - sinceSeen / 0.3, 0, 1);
+      pop(press.side, press.scoop, press.strong, speed * 0.65 + clamp(Math.abs(press.depth) / 0.65, 0, 1) * 0.35);
+      if (press.flip && !sensor.gyro) {
+        sensor.window = null;
+        flick(press.flip, null, w);
+      }
+      return;
+    }
+    /* shuvit: tap the tail down while spinning the phone; the scoop itself pops, no forward flick needed */
+    if (
+      sensor.gyro &&
+      side === press.side &&
+      press.held >= 0.04 &&
+      Math.abs(press.twist) > TWIST.scoop &&
+      sensor.spinPeak > 1.6
+    ) {
+      openWindow(press, time, LIMITS.flickWindow + 0.04, clamp((press.peakSpin ?? 0) / 5, 0, 1));
+      pop(press.side, -Math.sign(press.twist), false, clamp(sensor.spinPeak / 9, 0.35, 1));
+      return;
+    }
+  }
+
+  if (side) {
+    let p = press;
+    if (p?.side !== side) {
+      p = sensor.press = {
+        side,
+        held: 0,
+        depth: forward,
+        lastSeen: time,
+        scoop: 0,
+        flip: 0,
+        strong: false,
+        yawStart: sensor.yawBase,
+        twist: 0,
+      };
+      playHaptic('notch');
+    }
+    p.held += dt;
+    p.lastSeen = time;
+    p.depth += (forward - p.depth) * ease(dt, 0.08);
+  } else if (press && time - press.lastSeen > 0.4) sensor.press = null;
+}
+
+function openWindow(press: Press, time: number, length: number, quickness: number) {
+  sensor.press = null;
+  sensor.lastPop = time;
+  const w: FlickWindow = {
+    end: time + length,
+    extended: false,
+    scoop: 0,
+    flip: 0,
+    yawStart: press.yawStart,
+    twist: press.twist,
+    peakSpin: press.peakSpin,
+    quickness,
+  };
+  sensor.window = w;
+  return w;
+}

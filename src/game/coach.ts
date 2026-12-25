@@ -1,0 +1,37 @@
+import { sensor } from '../input/sensor';
+import { isGrindable } from './course';
+import { app, nextObstacle, type Trick, wantedTrick } from './state';
+import { type Gesture, gestureFor, poseFor } from './tricks';
+
+export const directionName = (v: number) => (v > 0 ? 'left' : v < 0 ? 'right' : 'straight');
+
+/** Flatground coach: says what to change in the gesture. */
+export function coach(want: string, t: Trick) {
+  const q = gestureFor(want, app.stance);
+  const spins = sensor.gyro !== false;
+  if (q.side !== t.side) return q.side > 0 ? 'Start from the tail' : 'Start from the nose';
+  if (q.scoop !== t.scoop) {
+    if (spins) return q.scoop ? `Spin the phone ${directionName(-q.scoop)}` : 'Do not spin the phone';
+    return q.scoop ? `On the tail, slide ${directionName(q.scoop)}` : 'Do not slide on the tail';
+  }
+  if (q.flip !== t.flip)
+    return q.flip ? `Slide with the flick, ${directionName(q.flip)}` : 'Flick straight, no sliding';
+  if (spins) return q.deep ? 'Spin further' : 'Spin less';
+  return q.deep ? 'Slide harder on the tail' : 'Slide softer on the tail';
+}
+
+/** What to show the player now: a pose to hold on the rail, or a gesture to make. */
+export type Goal =
+  { kind: 'pose'; forward: number; left: number } | { kind: 'gesture'; gesture: Gesture; toGrind: boolean };
+
+export function currentGoal(): Goal | null {
+  const want = wantedTrick();
+  if (!want) return null;
+  const o = nextObstacle();
+  const toGrind = !!o && isGrindable(o);
+  if (toGrind && app.run.phase !== 'roll') {
+    const [forward, left] = poseFor(want, app.stance);
+    return { kind: 'pose', forward, left };
+  }
+  return { kind: 'gesture', gesture: gestureFor(toGrind ? 'Ollie' : want, app.stance), toGrind };
+}

@@ -1,0 +1,207 @@
+import { emit } from '../core/events';
+import type { Vec3 } from '../core/vector';
+import { buildCourse, hillHeight, type Obstacle, pavementAt, speedOn } from './course';
+import { SPOTS, type Spot } from './spots';
+import type { Side, Stance } from './tricks';
+
+export type Mode = 'menu' | 'pause' | 'count' | 'run' | 'end';
+
+/** The trick in the air. Angles in radians, times in seconds. */
+export interface Trick {
+  name: string;
+  points: number;
+  side: Side;
+  scoop: number;
+  flip: number;
+  deep: boolean;
+  /** time since the pop, then since the flick */
+  time: number;
+  /** popped, the flick has not come yet */
+  waiting: boolean;
+  duration: number;
+  flipTime: number;
+  spinTime: number;
+  /** where the board was when the flick came */
+  rollFrom: number;
+  yawFrom: number;
+  /** where the board is drawn now */
+  roll: number;
+  yaw: number;
+  /** a 360 flip: slow motion, ribbon, double catch */
+  big: boolean;
+  caught: boolean;
+  halfTurns: number;
+  /** what was too slow, if anything */
+  slow: '' | 'Flick faster' | 'Spin faster';
+  stomped: boolean;
+}
+
+export interface ScoredTrick {
+  name: string;
+  points: number;
+}
+
+/** One ride down a spot. x = along the line, y = across it, z = up. */
+export interface Run {
+  spot: Spot;
+  index: number;
+  obstacles: Obstacle[];
+  heights: number[] | null;
+  length: number;
+  phase: 'roll' | 'air' | 'grind' | 'bail';
+
+  x: number;
+  y: number;
+  z: number;
+  speedY: number;
+  speedZ: number;
+  /** where the steering is heading */
+  targetY: number;
+
+  trick: Trick | null;
+  popX: number;
+  airTime: number;
+  sinceLanding: number;
+  /** height won by popping off a crest */
+  crest: number;
+  /** stairs being jumped, how they were landed and the grace left after touchdown */
+  drop: Obstacle | null;
+  stomp: number;
+  stompWait: number;
+  stompCue: boolean;
+
+  grindOn: Obstacle | null;
+  pose: string | null;
+  candidatePose: string | null;
+  poseTime: number;
+  poseHeld: number;
+  grind: ScoredTrick | null;
+  grindTick: number;
+
+  manual: ScoredTrick | null;
+  manualTime: number;
+  flatTime: number;
+  /** how long the phone has been tilted too far */
+  tiltedTime: number;
+
+  combo: ScoredTrick[];
+  used: Record<string, number>;
+  score: number;
+  bails: number;
+  bailTime: number;
+  bailRoll: number;
+  bailYaw: number;
+  respawnX: number;
+
+  training: { step: number; hits: number } | null;
+  /** counts down to the end once the last training trick is done */
+  finishIn: number;
+  endedAt: number;
+  /** last obstacle the demo rider popped at */
+  botPoppedAt: Obstacle | null;
+
+  path: (Vec3 | null)[];
+  messageAge: number;
+
+  /* only for the eye */
+  cameraX: number;
+  cameraZ: number;
+  cableCarX: number;
+  hitStop: number;
+  punch: number;
+  slowMotion: number;
+  wave: { x: number; y: number; z: number; time: number; power: number } | null;
+  ribbon: [Vec3, Vec3][] | null;
+  slideYaw: number;
+  lift: number | null;
+}
+
+function createRun(index: number): Run {
+  const spot = SPOTS[index];
+  return {
+    spot,
+    index,
+    ...buildCourse(spot),
+    phase: 'roll',
+    x: 0,
+    y: 0,
+    z: 0,
+    speedY: 0,
+    speedZ: 0,
+    targetY: 0,
+    trick: null,
+    popX: 0,
+    airTime: 0,
+    sinceLanding: 9,
+    crest: 0,
+    drop: null,
+    stomp: 0,
+    stompWait: 0,
+    stompCue: false,
+    grindOn: null,
+    pose: '0,0',
+    candidatePose: null,
+    poseTime: 0,
+    poseHeld: 0,
+    grind: null,
+    grindTick: 0,
+    manual: null,
+    manualTime: 0,
+    flatTime: 0,
+    tiltedTime: 0,
+    combo: [],
+    used: {},
+    score: 0,
+    bails: 0,
+    bailTime: 0,
+    bailRoll: 0,
+    bailYaw: 0,
+    respawnX: 0,
+    training: spot.training ? { step: 0, hits: 0 } : null,
+    finishIn: 0,
+    endedAt: 0,
+    botPoppedAt: null,
+    path: [[0, 0, 0]],
+    messageAge: 0,
+    cameraX: 0,
+    cameraZ: 0,
+    cableCarX: 46,
+    hitStop: 0,
+    punch: 0,
+    slowMotion: 0,
+    wave: null,
+    ribbon: null,
+    slideYaw: 0,
+    lift: null,
+  };
+}
+
+/** The one mutable state of the app. `run` is replaced on every start, so read it fresh in each function. */
+export const app = {
+  mode: 'menu' as Mode,
+  /** the demo rider is on the board, not the player */
+  demo: true,
+  spot: 0,
+  stance: 1 as Stance,
+  bests: {} as Record<number, number>,
+  time: 0,
+  run: createRun(0),
+};
+
+export function startRun(index = app.spot) {
+  app.run = createRun(index);
+  emit('theme', app.run.spot.palette);
+}
+
+/* The current run's track */
+export const hillAt = (x: number) => hillHeight(app.run.heights, x);
+export const speedAt = (x: number) => speedOn(app.run.spot, app.run.heights, x);
+export const pavement = (x: number) => pavementAt(app.run.obstacles, x);
+export const obstacleAt = (x: number) => app.run.obstacles.find((o) => x >= o.x && x <= o.end);
+export const nextObstacle = () => app.run.obstacles.find((o) => o.end > app.run.x);
+
+/** The trick being asked for right now. */
+export function wantedTrick(): string | undefined {
+  const { training, spot } = app.run;
+  return training ? spot.training?.[training.step] : nextObstacle()?.want;
+}

@@ -1,0 +1,118 @@
+import { clamp, lerp } from '../core/math';
+import { type ObstacleKind, type ObstacleSpec, type Spot, STEP_LENGTH } from './spots';
+
+export interface Obstacle {
+  kind: ObstacleKind;
+  index: number;
+  x: number;
+  end: number;
+  length: number;
+  height: number;
+  /** pavement level in front of it */
+  base: number;
+  want: ObstacleSpec['want'];
+  done: boolean;
+}
+
+export interface Course {
+  obstacles: Obstacle[];
+  /** height table of the hill, null on flat spots */
+  heights: number[] | null;
+  length: number;
+}
+
+/* San Francisco: 28 m downhill, 7 m of flat crossing, repeat */
+const FIRST_CROSSING = 14;
+const BLOCK = 35;
+const DOWNHILL = 28;
+
+/** Is this point on a flat crossing? */
+export function isCrossing(x: number) {
+  const q = (((x - FIRST_CROSSING) % BLOCK) + BLOCK) % BLOCK;
+  return x < FIRST_CROSSING || q >= DOWNHILL;
+}
+
+/* The height table has a sample every half metre and starts this far before zero */
+const LEAD = 20;
+const SAMPLES = 1600;
+
+function terrain(slope: number) {
+  const slopes = Array.from({ length: SAMPLES }, (_, i) => (isCrossing(i / 2 - LEAD + 0.25) ? 0 : -slope));
+  const heights = [0];
+  for (let i = 1; i < SAMPLES; i++) {
+    /* averaging over five samples rounds the edges */
+    let sum = 0;
+    for (let k = -2; k <= 2; k++) sum += slopes[clamp(i - 1 + k, 0, SAMPLES - 1)];
+    heights.push(heights[i - 1] + sum / 10);
+  }
+  return heights;
+}
+
+export function hillHeight(heights: number[] | null, x: number) {
+  if (!heights) return 0;
+  const t = clamp((x + LEAD) * 2, 0, heights.length - 1.001);
+  const i = Math.trunc(t);
+  return lerp(heights[i], heights[i + 1], t - i);
+}
+
+/** You gain speed downhill and lose some on the crossings. */
+export const speedOn = (spot: Spot, heights: number[] | null, x: number) =>
+  spot.speed * (1 + (1.35 * (hillHeight(heights, x - 9) - hillHeight(heights, x))) / 9);
+
+export const isGrindable = (o: { kind: ObstacleKind }) => o.kind === 'rail' || o.kind === 'ledge';
+export const isSolid = (o: { kind: ObstacleKind }) => o.kind === 'box' || isGrindable(o);
+
+function heightOf({ kind, length }: ObstacleSpec) {
+  switch (kind) {
+    case 'box':
+      return 0.42;
+    case 'gap':
+      return 0;
+    case 'rail':
+      return 0.55;
+    case 'ledge':
+      return 0.5;
+    case 'stairs':
+      return length * 0.32;
+  }
+}
+
+export function buildCourse(spot: Spot): Course {
+  const heights = spot.slope ? terrain(spot.slope) : null;
+  const speed = (x: number) => speedOn(spot, heights, x);
+  let x = spot.speed * 3.4;
+  let base = 0;
+
+  /* on a hill the pop, the obstacle and the landing all fit on one block, with no kink in between */
+  const fits = (from: number, to: number) => {
+    for (let k = 0; k < 40; k++)
+      for (const edge of [FIRST_CROSSING + BLOCK * k, FIRST_CROSSING + DOWNHILL + BLOCK * k])
+        if (edge > from && edge < to) return false;
+    return true;
+  };
+
+  const obstacles = spot.line.map((spec, index): Obstacle => {
+    if (heights)
+      while (!fits(x - speed(x) * 0.5, x + spec.length + (isGrindable(spec) ? 1 : speed(x) * 0.45))) x += 0.5;
+    const height = heightOf(spec);
+    const obstacle = { ...spec, index, x, end: x + spec.length, height, base, done: false };
+    if (spec.kind === 'stairs') base -= height;
+    x += spec.length + speed(x) * 2.9;
+    return obstacle;
+  });
+  return { obstacles, heights, length: spot.training ? Number.POSITIVE_INFINITY : x + 2 };
+}
+
+/** Pavement height without the hill: every stair set takes the line lower. */
+export function pavementAt(obstacles: readonly Obstacle[], x: number) {
+  let level = 0;
+  for (const o of obstacles)
+    if (o.kind === 'stairs' && x > o.x) {
+      if (x < o.end) {
+        const steps = Math.round(o.length / STEP_LENGTH);
+        return o.base - (Math.ceil((x - o.x) / STEP_LENGTH) * o.height) / steps;
+      }
+      level = o.base - o.height;
+    }
+  return level;
+}

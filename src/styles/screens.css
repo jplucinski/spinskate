@@ -1,0 +1,235 @@
+.card {
+  position: absolute;
+  inset: 0;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#menu {
+  justify-content: space-between;
+  background: linear-gradient(var(--bg) 22%, transparent 40%, transparent 46%, var(--bg) 62%);
+}
+#menu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#end > div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: flex-start;
+}
+#lead {
+  font-weight: 600;
+}
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg);
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+}
+.seg button {
+  min-height: 44px;
+  border-radius: 0;
+  background: none;
+  color: var(--line);
+  padding: 0 12px;
+}
+.seg button[aria-pressed="true"] {
+  background: var(--line);
+  color: var(--bg);
+}
+#spots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#spots button {
+  min-height: 46px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.15;
+  text-align: left;
+}
+#spots button small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+#spots button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 6px var(--line);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#play {
+  flex: 1;
+}
+.ghost {
+  background: var(--bg);
+  color: var(--line);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+#msg {
+  font-weight: 700;
+  background: var(--bg);
+}
+#how {
+  background: var(--bg);
+  justify-content: space-between;
+  overflow: auto;
+}
+#how button {
+  align-self: flex-start;
+}
+.landscape #menu {
+  background: linear-gradient(90deg, var(--bg) 78%, transparent);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  padding: 16px 22px;
+  align-content: center;
+  align-items: center;
+}
+.landscape h1 {
+  font-size: 32px;
+}
+.landscape #how {
+  padding: 14px 22px;
+  gap: 6px;
+}
+.landscape #how li {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.landscape #how h2 {
+  font-size: 24px;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+}
+li b {
+  font-weight: 800;
+}
+button {
+  font:
+    800 18px "Archivo Variable",
+    Arial,
+    sans-serif;
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 26px;
+  background: var(--hot);
+  color: var(--bg);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible {
+  outline: 3px solid var(--line);
+  outline-offset: 3px;
+}
+.go {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.ring {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  transform: rotate(-90deg);
+}
+.ring circle {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 4;
+}
+.ring circle + circle {
+  stroke: var(--hot);
+  stroke-dasharray: 113;
+  stroke-dashoffset: 113;
+}
+#big {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  gap: 8px;
+  justify-items: center;
+  padding: 24px;
+}
+#big b {
+  font-size: min(34vmin, 150px);
+  font-weight: 900;
+  font-stretch: 125%;
+  line-height: 0.9;
+}
+#big p {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 4px 14px;
+  font-weight: 700;
+}
+#big.text {
+  align-content: center;
+}
+#big .row {
+  justify-content: center;
+  margin-top: 8px;
+}
+#big.text b,
+#big.text p {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 6px 14px;
+}
+#big.text b {
+  font-size: clamp(28px, 9vmin, 44px);
+  line-height: 1;
+}
+#end {
+  justify-content: space-between;
+}
+#end .go {
+  flex-direction: row;
+  align-items: center;
+  background: var(--bg);
+  padding: 8px 18px 8px 8px;
+  border-radius: 30px;
+}
+.nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+.nums div {
+  font-size: 14px;
+}
+.nums b {
+  display: block;
+  white-space: nowrap;
+  font-size: 30px;
+  font-weight: 900;
+  font-stretch: 115%;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.landscape #end {
+  padding: 16px 22px;
+}

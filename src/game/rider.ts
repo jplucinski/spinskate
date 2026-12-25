@@ -1,0 +1,472 @@
+import { emit, playHaptic, playSound } from '../core/events';
+import { clamp, lerp } from '../core/math';
+import { sensor } from '../input/sensor';
+import { SLIDE } from '../input/slide';
+import { coach } from './coach';
+import { isSolid, type Obstacle } from './course';
+import { app, hillAt, obstacleAt, pavement, type ScoredTrick, speedAt, type Trick } from './state';
+import { grindFor, nameFrom, type Side, trickFor } from './tricks';
+
+const FALL = 13;
+
+export function say(title: string, detail = '') {
+  app.run.messageAge = 0;
+  emit('message', { title, detail });
+}
+
+/* ---------- Tricks ---------- */
+
+/** `power` 0-1 comes from the press depth and the flick speed; it sets the pop height and how fast the board turns. */
+export function pop(side: Side, scoop: number, deep: boolean, power = 0.7) {
+  const g = app.run;
+  if (g.phase === 'bail' || g.phase === 'air') return;
+  g.popX = g.x;
+  g.phase = 'air';
+  g.speedZ = 4.6 + 1.5 * power;
+  g.airTime = 0;
+  g.crest = 0;
+  g.drop = null;
+  g.stomp = 0;
+  g.stompWait = 0;
+  g.grindOn = null;
+  g.manual = null;
+  playSound('pop', power);
+  playHaptic('pop', power);
+  g.hitStop = 0.045;
+  g.punch = power;
+  const ground = pavement(g.x);
+  g.wave = { x: g.x - 0.75 * side, y: g.y, z: ground > g.z - 0.1 ? ground : g.z, time: 0, power };
+  g.trick = {
+    name: nameFrom('Ollie', side),
+    points: 100,
+    side,
+    scoop,
+    flip: 0,
+    deep: deep && scoop !== 0,
+    time: 0,
+    waiting: true,
+    duration: lerp(0.5, 0.3, power),
+    flipTime: 0,
+    spinTime: 0,
+    rollFrom: 0,
+    yawFrom: 0,
+    roll: 0,
+    yaw: 0,
+    big: false,
+    caught: false,
+    halfTurns: 0,
+    slow: '',
+    stomped: false,
+  };
+}
+
+/** How well the gesture was made; a missing part means "average", as for the demo rider. */
+interface FlickQuality {
+  impulse?: number;
+  peakSpin?: number;
+  quickness?: number;
+}
+
+/**
+ * The board turns as fast as you flicked: a flip takes its speed from the forward flick and the sideways slide,
+ * a shuvit from how fast the phone spins. `spin` null keeps the scoop made on the tail.
+ */
+export function flick(flip: number, spin: { scoop: number; deep: boolean } | null = null, quality?: FlickQuality) {
+  const g = app.run;
+  const t = g.trick;
+  if (g.phase !== 'air' || !t?.waiting) return;
+  if (spin) {
+    t.scoop = spin.scoop;
+    t.deep = spin.deep && spin.scoop !== 0;
+  }
+  const [name, points] = trickFor(t.scoop, flip, t.deep, app.stance);
+  t.name = nameFrom(name, t.side);
+  t.points = points + (t.side < 0 ? 150 : 0);
+  t.flip = flip;
+  t.time = 0;
+  t.waiting = false;
+  t.rollFrom = t.roll;
+  t.yawFrom = t.yaw;
+
+  const angle = Math.PI * (t.deep ? 2 : 1);
+  const q = quality
+    ? 0.5 * clamp(((quality.impulse ?? 0.4) - SLIDE.push) / 0.3, 0, 1) + 0.5 * (quality.quickness ?? 1)
+    : 0.8;
+  t.flipTime = lerp(1.1, 0.24, q);
+  t.spinTime = clamp(
+    Math.abs(-t.scoop * angle - t.yawFrom) / (1.9 * (quality?.peakSpin || (t.deep ? 9 : 5.5))),
+    0.2,
+    1.6,
+  );
+  /* tre flip and the other 360 flips: flip and spin run as one move, a bit more pop, the world slows down until the catch */
+  t.big = t.deep && !!flip;
+  if (t.big) {
+    t.flipTime = t.spinTime = Math.max(t.spinTime, t.flipTime * 0.85, 0.4);
+    if (t.flipTime < 0.6) g.speedZ += 0.45;
+    g.ribbon = [];
+  }
+  t.duration = Math.max(flip ? t.flipTime : 0, t.scoop ? t.spinTime : 0, 0.24);
+  if (flip || t.scoop) playSound('whoosh', t.big ? 1 : 0.45);
+  if (flip) playHaptic('flick');
+  say(t.name);
+}
+
+/** Share of the rotation done, quick at first and easing into the catch. */
+export const turned = (t: Trick, duration: number) => {
+  const u = clamp(t.time / duration, 0, 1);
+  return u * (1.3 - 0.3 * u);
+};
+
+/** Still turning at touchdown: too far off is a slam (returns why), nearly there is sketchy (`trick.slow`). */
+function underRotated(t: Trick | null) {
+  if (!t || t.waiting) return '';
+  const flip = t.flip ? turned(t, t.flipTime) : 1;
+  const spin = t.scoop ? turned(t, t.spinTime) : 1;
+  const least = Math.min(flip, spin);
+  t.slow = least < 0.97 ? (flip <= spin ? 'Flick faster' : 'Spin faster') : '';
+  return least < 0.85 ? t.slow : '';
+}
+
+/** What the rotation feels like: a tick on every half turn, then the catch, back foot and front foot. */
+function feelRotation(t: Trick, dt: number) {
+  t.time += dt;
+  if (t.waiting || t.caught || !(t.flip || t.scoop)) return;
+  const done = turned(t, t.duration);
+  const half = Math.floor(done * (t.big ? 4 : 2));
+  if (done >= 0.97) {
+    t.caught = true;
+    app.run.punch = t.big ? 0.75 : 0.3;
+    playHaptic(t.big ? 'catch2' : 'catch');
+    playSound('catch', t.big ? 1 : 0.5);
+    if (t.big) say(t.name, 'Caught');
+  } else if (half > t.halfTurns) {
+    t.halfTurns = half;
+    playHaptic('turn');
+  }
+}
+
+/* ---------- Score ---------- */
+
+export const comboPoints = () => {
+  const { combo } = app.run;
+  return Math.round((combo.reduce((sum, c) => sum + c.points, 0) * combo.length) / 10) * 10;
+};
+
+/** Repeating a trick is worth less each time. */
+function addToCombo(name: string, points: number, detail = ''): ScoredTrick {
+  const g = app.run;
+  const times = (g.used[name] ?? 0) + 1;
+  g.used[name] = times;
+  const scored = { name, points: points / (1 + 0.35 * (times - 1)) };
+  g.combo.push(scored);
+  say(name, detail);
+  return scored;
+}
+
+function bankCombo() {
+  const g = app.run;
+  if (!g.combo.length) return;
+  const points = comboPoints();
+  g.score += points;
+  say(`+${points}`, g.combo.length > 1 ? `${g.combo.length} tricks in a line` : '');
+  g.combo = [];
+}
+
+function taskBonus() {
+  app.run.score += 500;
+  playSound('task');
+  playHaptic('task');
+}
+
+function completeTask(o: Obstacle | null) {
+  if (!o || o.done) return;
+  o.done = true;
+  taskBonus();
+}
+
+/** The trick is over: back on the ground, or locked into a grind. */
+function landTrick(onGround: boolean) {
+  const g = app.run;
+  const t = g.trick;
+  if (!t) return;
+  g.trick = null;
+  const tilt = Math.hypot(sensor.forward, sensor.left);
+  const quality = t.slow ? 0.6 : !onGround ? 1 : tilt < 0.16 ? 1.25 : tilt > 0.36 ? 0.6 : 1;
+
+  let detail = '';
+  if (onGround) {
+    if (quality > 1) detail = t.stomped ? 'Stomped, clean' : 'Clean';
+    else if (t.stomped && quality === 1) detail = 'Stomped';
+    else if (quality < 1) detail = 'Sketchy';
+  }
+  if (t.slow) detail = `Sketchy. ${t.slow}`;
+
+  if (g.training && g.spot.training) {
+    const want = g.spot.training[g.training.step];
+    if (t.name === want) {
+      if (++g.training.hits > 1) {
+        g.training.step++;
+        g.training.hits = 0;
+        taskBonus();
+        if (g.training.step >= g.spot.training.length) g.finishIn = 1.4;
+      }
+    } else if (want) detail = coach(want, t);
+  }
+
+  if (onGround) playHaptic(quality > 1 ? 'clean' : 'land');
+  if (onGround && g.crest > 0.1) {
+    t.points += 300;
+    detail ||= 'Off the crest';
+  }
+  g.crest = 0;
+  addToCombo(t.name, t.points * quality, detail);
+  for (const o of g.obstacles) if (o.want === t.name && o.x > g.popX - 0.5 && o.x < g.x + 1) completeTask(o);
+}
+
+/** Always false: the rider is no longer upright. */
+function bail(why: string, o?: Obstacle | null): false {
+  const g = app.run;
+  if (g.phase === 'bail') return false;
+  g.ribbon = null;
+  g.bailRoll = g.trick?.roll ?? 0;
+  g.bailYaw = g.trick?.yaw ?? 0;
+  g.phase = 'bail';
+  g.bailTime = 0;
+  g.bails++;
+  g.combo = [];
+  g.trick = null;
+  g.manual = null;
+  sensor.window = null;
+  g.respawnX = o ? o.end + 1.2 : g.x + 1;
+  say('Slam', why);
+  playSound('bail');
+  playHaptic('bail');
+  return false;
+}
+
+/* ---------- One step of time ---------- */
+
+export function step(dt: number) {
+  const g = app.run;
+  g.messageAge += dt;
+  if (g.wave) {
+    g.wave.time += dt;
+    if (g.wave.time > 0.4) g.wave = null;
+  }
+  g.punch *= Math.exp(-dt * 11);
+  if (g.hitStop > 0) {
+    g.hitStop -= dt;
+    return;
+  }
+  steer(dt);
+  g.cableCarX -= 3.2 * dt;
+  if (g.cableCarX < g.x - 14) g.cableCarX = g.x + 58;
+  if (g.finishIn) {
+    g.finishIn -= dt;
+    if (g.finishIn <= 0 && g.phase === 'roll') {
+      g.finishIn = 0;
+      bankCombo();
+      emit('finish');
+      return;
+    }
+  }
+  if (g.phase === 'bail') return slam(dt);
+
+  const previousX = g.x;
+  g.x += speedAt(g.x) * dt;
+  const o = obstacleAt(g.x);
+  if (app.demo && g.drop && g.speedZ < 0) g.stomp = 1;
+  const upright = g.phase === 'air' ? fly(dt, previousX, o) : g.phase === 'grind' ? grind(dt) : roll(dt, o);
+  if (!upright) return;
+
+  const last = g.path.at(-1);
+  if (!last || g.x - last[0] > 0.12) {
+    g.path.push([g.x, g.z, g.y]);
+    if (g.training && g.path.length > 400) g.path.shift();
+  }
+  if (g.x >= g.length && g.phase === 'roll') {
+    bankCombo();
+    emit('finish');
+  }
+}
+
+/** Sliding the phone sideways moves the board across the pavement, further the harder you slide. */
+function steer(dt: number) {
+  const g = app.run;
+  const near = g.obstacles.some((o) => o.x - g.x < speedAt(g.x) * 1.1 && o.end > g.x - 0.6);
+  if (near) g.targetY = 0;
+  const speed = g.phase === 'air' || g.phase === 'bail' ? 0 : (g.targetY - g.y) * (near ? 5 : 6);
+  g.speedY = lerp(g.speedY, speed, Math.min(1, dt * (near ? 9 : 14)));
+  g.y += g.speedY * dt;
+}
+
+/** Tumble, then get up behind the obstacle. */
+function slam(dt: number) {
+  const g = app.run;
+  g.bailTime += dt;
+  g.x += (g.bailTime < 0.5 ? 2 : 0) * dt * (obstacleAt(g.x + 0.3) ? 0 : 1);
+  g.z = Math.max(pavement(g.x), g.z - 4 * dt);
+  if (g.bailTime <= 1.5) return;
+  g.x = Math.max(g.x, g.respawnX);
+  g.z = pavement(g.x);
+  g.phase = 'roll';
+  g.sinceLanding = 0;
+  g.tiltedTime = 0;
+  g.path.push(null);
+}
+
+/* The three phases return false when the rider went down, or is still waiting for the stomp. */
+
+function fly(dt: number, previousX: number, o?: Obstacle) {
+  const g = app.run;
+  g.airTime += dt;
+  if (o?.kind === 'stairs' && g.drop !== o) {
+    g.drop = o;
+    g.stomp = 0;
+    g.stompCue = false;
+  }
+  if (g.drop && !g.stompCue && g.speedZ < 0 && !app.demo) {
+    g.stompCue = true;
+    say(g.trick?.name ?? 'Ollie', 'Stomp: quick down-up');
+  }
+  g.speedZ -= FALL * dt;
+  if (g.heights) {
+    /* the board flies straight on while the street bends away under it */
+    const bend = (hillAt(g.x + 0.25) - hillAt(g.x - 0.25) - hillAt(previousX + 0.25) + hillAt(previousX - 0.25)) * 2;
+    g.speedZ -= bend * speedAt(g.x);
+    if (bend < 0) g.crest -= bend;
+  }
+  g.z += g.speedZ * dt;
+  if (g.trick) feelRotation(g.trick, dt);
+
+  if (o && isSolid(o) && g.z <= o.base + o.height && previousX < o.end - 0.1) {
+    const top = o.base + o.height;
+    if (g.speedZ < 0 && g.z > top - 0.24 && o.kind !== 'box') {
+      const why = underRotated(g.trick);
+      if (why) return bail(why, o);
+      lockIn(o, top);
+    } else if (g.z < top - 0.14) return bail(o.kind === 'box' ? 'Pop earlier' : 'Pop onto it earlier', o);
+  }
+  const ground = pavement(g.x);
+  if (g.phase === 'air' && g.z <= ground && g.speedZ < 0) {
+    if (o && !isSolid(o) && g.x < o.end - 0.3) return bail('Too short', o);
+    return touchDown(dt, ground, o);
+  }
+  return true;
+}
+
+function lockIn(o: Obstacle, top: number) {
+  const g = app.run;
+  landTrick(false);
+  g.phase = 'grind';
+  playHaptic('land');
+  g.grindOn = o;
+  g.z = top;
+  g.pose = null;
+  g.poseTime = 0;
+  g.poseHeld = 0;
+  g.grind = null;
+  g.tiltedTime = 0;
+  playSound('land');
+}
+
+function touchDown(dt: number, ground: number, o?: Obstacle) {
+  const g = app.run;
+  g.z = ground;
+  const why = g.stompWait ? '' : underRotated(g.trick);
+  if (why) return bail(why, o);
+  /* off stairs you have to stomp the landing: a short grace after touchdown, then it is a slam */
+  if (g.drop && !g.stomp) {
+    g.stompWait += dt;
+    g.speedZ = -0.01;
+    if (g.stompWait > 0.3) bail('Stomp the landing', g.drop);
+    return false;
+  }
+  if (g.drop) {
+    g.wave = { x: g.x, y: g.y, z: ground, time: 0, power: 1 };
+    g.punch = 0.9;
+    if (g.trick) {
+      g.trick.points += 150;
+      g.trick.stomped = true;
+    }
+    g.drop = null;
+  }
+  g.stompWait = 0;
+  if (!g.trick) playHaptic('land');
+  landTrick(true);
+  g.phase = 'roll';
+  g.sinceLanding = 0;
+  g.flatTime = 0;
+  g.tiltedTime = 0;
+  playSound('land');
+  return true;
+}
+
+function grind(dt: number) {
+  const g = app.run;
+  const o = g.grindOn;
+  if (!o) return true;
+  const { forward, left } = sensor;
+  g.tiltedTime = Math.hypot(forward, left) > 0.8 ? g.tiltedTime + dt : 0;
+  if (g.tiltedTime > 0.45) return bail('Too much tilt', o);
+
+  /* a pose once taken is easier to keep than to enter */
+  const [poseForward, poseLeft] = (g.pose || '0,0').split(',').map(Number);
+  const axis = (v: number, held: number) =>
+    v > (held > 0 ? 0.19 : 0.27) ? 1 : v < (held < 0 ? -0.19 : -0.27) ? -1 : 0;
+  const pose = `${axis(forward, poseForward)},${axis(left, poseLeft)}`;
+  if (pose !== g.candidatePose) {
+    g.candidatePose = pose;
+    g.poseTime = 0;
+  }
+  g.poseTime += dt;
+  if (g.poseTime > 0.2 && pose !== g.pose) {
+    g.pose = pose;
+    g.poseHeld = 0;
+    g.grind = addToCombo(...grindFor(pose, app.stance));
+  }
+  if (g.grind && g.pose) {
+    g.poseHeld += dt;
+    g.grind.points += 220 * dt;
+    g.grindTick += dt;
+    if (g.grindTick > 0.1) {
+      g.grindTick = 0;
+      playHaptic('grind');
+    }
+    if (g.poseHeld > 0.45 && grindFor(g.pose, app.stance)[0] === o.want) completeTask(o);
+  }
+  if (g.x > o.end) {
+    g.phase = 'air';
+    g.speedZ = 1.2;
+    g.popX = g.x;
+    g.grindOn = null;
+    g.airTime = 0;
+  }
+  return true;
+}
+
+function roll(dt: number, o?: Obstacle) {
+  const g = app.run;
+  const { forward, left } = sensor;
+  g.sinceLanding += dt;
+  g.z = pavement(g.x);
+  if (o && (isSolid(o) || (g.x > o.x + 0.25 && g.x < o.end - 0.3)))
+    return bail('Press the tail and flick before the obstacle', o);
+  g.tiltedTime = Math.abs(left) > 0.72 || Math.abs(forward) > 0.8 ? g.tiltedTime + dt : 0;
+  if (g.tiltedTime > 0.5) return bail('Land flat');
+
+  const balancing = g.sinceLanding > 0.45 && Math.abs(forward) > 0.25 && Math.abs(left) < 0.3;
+  if (!balancing) {
+    g.manual = null;
+    g.manualTime = 0;
+    g.flatTime += dt;
+    if (g.flatTime > 0.7) bankCombo();
+    return true;
+  }
+  const name = forward > 0 ? 'Nose manual' : 'Manual';
+  g.manualTime += dt;
+  if (g.manualTime > 0.8 && g.manual?.name !== name) g.manual = addToCombo(name, 60);
+  if (g.manual) g.manual.points += 160 * dt;
+  g.flatTime = 0;
+  return true;
+}

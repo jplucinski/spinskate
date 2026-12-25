@@ -1,0 +1,64 @@
+import { lerp } from '../core/math';
+import { sensor } from '../input/sensor';
+import { isGrindable } from './course';
+import { flick, pop } from './rider';
+import { app, nextObstacle, speedAt } from './state';
+import { type Gesture, gestureFor, poseFor } from './tricks';
+
+function moveTo(forward: number, left: number, k: number) {
+  const g = app.run;
+  if (g.phase !== 'roll' || g.sinceLanding < 0.9) sensor.twist *= 0.9;
+  const grinding = g.phase === 'grind';
+  sensor.forward = lerp(sensor.forward, forward, k);
+  sensor.left = lerp(sensor.left, grinding ? left : 0, k);
+  sensor.slide = lerp(sensor.slide, grinding ? 0 : left, k);
+}
+
+function windUp(q: Gesture, press: number) {
+  sensor.twist = lerp(sensor.twist, -q.scoop * (q.deep ? 1.1 : 0.6), 0.08);
+  moveTo(-q.side * press, 0, 0.15);
+}
+
+function doTrick(q: Gesture) {
+  pop(q.side, q.scoop, q.deep);
+  flick(q.flip);
+}
+
+/** The demo rider behind the menu: does every trick asked for, moving the board the way a player would. */
+export function demoRider() {
+  const g = app.run;
+  const lesson = g.training && g.spot.training?.[g.training.step];
+  if (lesson) return practise(gestureFor(lesson, app.stance));
+
+  const o = nextObstacle();
+  if (!o) return moveTo(0, 0, 0.15);
+  const toGrind = isGrindable(o);
+  if (toGrind && g.phase === 'grind') {
+    const [forward, left] = poseFor(o.want, app.stance);
+    return moveTo(forward * 0.4, left * 0.4, 0.3);
+  }
+  const q = gestureFor(toGrind ? 'Ollie' : o.want, app.stance);
+  const away = (o.x - g.x) / speedAt(g.x);
+  if (g.phase === 'roll' && away > 0 && away < 1) {
+    if (away > (toGrind ? 0.33 : 0.3)) return windUp(q, 0.38);
+    if (g.botPoppedAt !== o) {
+      g.botPoppedAt = o;
+      doTrick(q);
+    }
+  }
+  /* `doTrick` may have changed the phase */
+  const { phase, airTime, trick } = app.run;
+  if (phase === 'air' && airTime < 0.14 && trick) return moveTo(trick.side * 0.35, trick.flip * 0.4, 0.35);
+  moveTo(0, 0, 0.15);
+}
+
+function practise(q: Gesture) {
+  const g = app.run;
+  if (g.phase === 'air') return g.airTime < 0.14 ? moveTo(q.side * 0.35, q.flip * 0.4, 0.35) : moveTo(0, 0, 0.15);
+  if (g.sinceLanding < 0.9) {
+    g.targetY = Math.sin(g.x * 0.35) * 0.7;
+    return moveTo(0, 0, 0.1);
+  }
+  if (g.sinceLanding < 1.7) return windUp(q, 0.36);
+  doTrick(q);
+}
