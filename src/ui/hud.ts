@@ -7,6 +7,7 @@ import { app, nextObstacle, wantedTrick } from '../game/state';
 import type { Gesture } from '../game/tricks';
 import { sensor } from '../input/sensor';
 import { $, formatScore } from './dom';
+import { pop, shake } from './motion';
 
 const score = $('#score b');
 const combo = $('#score span');
@@ -20,7 +21,13 @@ const progress = $('#bar i');
 const MESSAGE_TIME = 1.5;
 
 export function initHud() {
-  on('message', ({ title, detail }) => {
+  on('message', ({ title, detail, tone }) => {
+    /* the same trick going on, from the flick to the landing, does not jump in again */
+    const isNew = title !== messageTitle.textContent || message.classList.contains('gone');
+    if (title && tone === 'slam') shake(messageTitle);
+    else if (title && (isNew || tone === 'clean')) pop(messageTitle, tone === 'clean' ? 1.3 : 0.7);
+    if (detail && detail !== messageDetail.textContent) pop(messageDetail, 0.8);
+    message.classList.toggle('gone', !title);
     messageTitle.textContent = title;
     messageDetail.textContent = detail;
   });
@@ -61,7 +68,7 @@ export function updateHud() {
   score.textContent = formatScore(g.score);
   const points = g.combo.length ? comboPoints() : 0;
   combo.textContent = points ? `+${points} (×${g.combo.length})` : g.spot.name;
-  message.style.opacity = g.messageAge < MESSAGE_TIME ? '1' : '0';
+  if (g.messageAge >= MESSAGE_TIME) message.classList.add('gone');
 
   const lessons = g.spot.training?.length ?? 1;
   const done = g.training ? (g.training.step + g.training.hits / 2) / lessons : clamp(g.x / g.length, 0, 1);

@@ -6,7 +6,7 @@ import { app, pavement } from '../game/state';
 import { sensor } from '../input/sensor';
 import { line, polygon, sealed } from './shapes';
 import type { BoardPose } from './skateboard-pose';
-import { INCH, kick, PLY } from './skateboard-size';
+import { INCH, kick, PLY, sag } from './skateboard-size';
 
 const SUEDE = '#8a5a34';
 const SOLE: Vec2[] = [
@@ -38,14 +38,18 @@ export function drawShoes(pose: BoardPose) {
   const feet: Foot[] = viewport.landscape ? ['back', 'front'] : ['front', 'back'];
   for (const foot of feet) {
     const toes = (foot === 'back' ? -0.1 : 0.3) - Math.PI / 2;
-    drawShoe(footPosition(foot, pose, shift), angle + (foot === 'back' ? 0 : shift * 0.25) + app.stance * toes);
+    drawShoe(
+      footPosition(foot, pose, shift),
+      angle + (foot === 'back' ? 0 : shift * 0.25) + app.stance * toes,
+      pose.squash,
+    );
   }
 }
 
 /** The feet slide on the deck along with the phone. */
 const footShift = () => clamp((app.run.phase === 'grind' ? sensor.left : sensor.slide) * 2, -1, 1);
 
-function footPosition(foot: Foot, { place, z, lift }: BoardPose, shift: number): Vec3 {
+function footPosition(foot: Foot, { place, z, lift, squash }: BoardPose, shift: number): Vec3 {
   const g = app.run;
   const t = g.trick;
   const back = foot === 'back';
@@ -54,7 +58,8 @@ function footPosition(foot: Foot, { place, z, lift }: BoardPose, shift: number):
     ? -0.56 - Math.max(0, lean) * 0.12 + Math.max(0, -lean) * 0.26
     : 0.3 - Math.max(0, lean) * 0.06 + Math.max(0, -lean) * 0.37;
 
-  if (g.phase === 'roll' || g.phase === 'grind') return place(x, shift * (back ? 0.05 : 0.07), PLY + kick(x));
+  if (g.phase === 'roll' || g.phase === 'grind')
+    return place(x, shift * (back ? 0.05 : 0.07), PLY + kick(x) + sag(x, squash));
   if (g.phase === 'bail') {
     /* step off to the side */
     const q = Math.min(1, g.bailTime / 0.5);
@@ -81,14 +86,17 @@ function footPosition(foot: Foot, { place, z, lift }: BoardPose, shift: number):
   ];
 }
 
-function drawShoe(at: Vec3, angle: number) {
+/** A landing presses the shoe flat and wide. */
+function drawShoe(at: Vec3, angle: number, squash: number) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   const scale = (12 * INCH) / 0.605;
+  const wide = 1 + 0.14 * squash;
+  const tall = 1 - 0.38 * squash;
   const place = (along: number, across: number, h: number): Vec3 => {
-    const u = (along - 0.035) * scale;
-    const w = across * scale;
-    return [at[0] + u * c - w * s, at[1] + u * s + w * c, at[2] + h * scale];
+    const u = (along - 0.035) * scale * wide;
+    const w = across * scale * wide;
+    return [at[0] + u * c - w * s, at[1] + u * s + w * c, at[2] + h * scale * tall];
   };
   const sole = (size: number, h: number) => SOLE.map(([u, w]) => place(u * size, w * size, h));
   const wall = (lower: Vec3[], upper: Vec3[], color: string) =>

@@ -15,6 +15,7 @@ import {
   INCH,
   kick,
   PLY,
+  sag,
   TRUCK_X,
   WHEEL_RADIUS,
 } from './skateboard-size';
@@ -181,8 +182,9 @@ function createChassis({ place }: BoardPose, eye: Vec3) {
 }
 
 /** Seven-ply deck: three visible veneers on the edge, grip on top, graphic below. The bent nose and tail catch the light differently. */
-function drawDeck({ place }: BoardPose, fromAbove: boolean) {
-  const layer = (h: number) => DECK.map(([x, y]) => place(x, y, kick(x) + h + Math.max(0, Math.abs(y) - 0.08) * 0.09));
+function drawDeck({ place, squash }: BoardPose, fromAbove: boolean) {
+  const layer = (h: number) =>
+    DECK.map(([x, y]) => place(x, y, kick(x) + sag(x, squash) + h + Math.max(0, Math.abs(y) - 0.08) * 0.09));
   const layers = [-PLY, -PLY / 3, PLY / 3, PLY].map(layer);
   const veneers = [WOOD, '#a8492c', mix(WOOD, 0.18)];
   const face = fromAbove ? layers[3] : layers[0];
@@ -205,7 +207,7 @@ function drawDeck({ place }: BoardPose, fromAbove: boolean) {
     );
   const paint = (points: [number, number][], c: string, h = surface) =>
     polygon(
-      points.map(([x, y]) => place(x, y, h)),
+      points.map(([x, y]) => place(x, y, h + sag(x, squash))),
       c,
     );
   const spot = (x: number, y: number, radius: number, n: number, c: string, h = surface) =>
@@ -223,8 +225,12 @@ function drawDeck({ place }: BoardPose, fromAbove: boolean) {
     paint(
       [
         [-FLAT_HALF, -0.08],
+        [-0.3, -0.08],
+        [0.3, -0.08],
         [FLAT_HALF, -0.08],
         [FLAT_HALF, 0.08],
+        [0.3, 0.08],
+        [-0.3, 0.08],
         [-FLAT_HALF, 0.08],
       ],
       mix(color, -0.1),

@@ -112,6 +112,8 @@ export interface Run {
   slowMotion: number;
   wave: { x: number; y: number; z: number; time: number; power: number } | null;
   ribbon: [Vec3, Vec3][] | null;
+  /** the last touchdown: how long ago and how hard, 0-1 */
+  impact: { time: number; power: number };
   slideYaw: number;
   lift: number | null;
 }
@@ -171,6 +173,7 @@ function createRun(index: number): Run {
     slowMotion: 0,
     wave: null,
     ribbon: null,
+    impact: { time: 9, power: 0 },
     slideYaw: 0,
     lift: null,
   };

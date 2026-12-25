@@ -1,0 +1,48 @@
+/* Trick names: the way in is in ui/motion.ts, the way out is here and faster */
+#pop.gone {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition:
+    opacity 0.1s ease-in,
+    transform 0.1s ease-in;
+}
+
+/* Screens rise in, one part after another */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+@keyframes record {
+  from {
+    transform: scale(1.35);
+  }
+}
+.card > *,
+#big.text > * {
+  animation: rise 0.24s cubic-bezier(0.05, 0.7, 0.1, 1) backwards;
+}
+.card > :nth-child(2),
+#big.text > :nth-child(2) {
+  animation-delay: 0.05s;
+}
+.card > :nth-child(3),
+#big.text > :nth-child(3) {
+  animation-delay: 0.1s;
+}
+/* after the points have run up */
+.nums .record {
+  color: var(--hot);
+  transform-origin: left;
+  animation: record 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.75s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -2,6 +2,7 @@ import './styles/fonts.css';
 import './styles/base.css';
 import './styles/hud.css';
 import './styles/screens.css';
+import './styles/motion.css';
 import { initHaptics } from './audio/haptics';
 import { initSounds, updateRolling } from './audio/sounds';
 import { clamp, ease, lerp } from './core/math';

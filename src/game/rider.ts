@@ -1,4 +1,4 @@
-import { emit, playHaptic, playSound } from '../core/events';
+import { emit, playHaptic, playSound, type Tone } from '../core/events';
 import { clamp, lerp } from '../core/math';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
@@ -9,9 +9,9 @@ import { grindFor, nameFrom, type Side, trickFor } from './tricks';
 
 const FALL = 13;
 
-export function say(title: string, detail = '') {
+export function say(title: string, detail = '', tone: Tone = 'plain') {
   app.run.messageAge = 0;
-  emit('message', { title, detail });
+  emit('message', { title, detail, tone });
 }
 
 /* ---------- Tricks ---------- */
@@ -153,13 +153,13 @@ export const comboPoints = () => {
 };
 
 /** Repeating a trick is worth less each time. */
-function addToCombo(name: string, points: number, detail = ''): ScoredTrick {
+function addToCombo(name: string, points: number, detail = '', tone: Tone = 'plain'): ScoredTrick {
   const g = app.run;
   const times = (g.used[name] ?? 0) + 1;
   g.used[name] = times;
   const scored = { name, points: points / (1 + 0.35 * (times - 1)) };
   g.combo.push(scored);
-  say(name, detail);
+  say(name, detail, tone);
   return scored;
 }
 
@@ -219,7 +219,7 @@ function landTrick(onGround: boolean) {
     detail ||= 'Off the crest';
   }
   g.crest = 0;
-  addToCombo(t.name, t.points * quality, detail);
+  addToCombo(t.name, t.points * quality, detail, onGround && quality > 1 ? 'clean' : 'plain');
   for (const o of g.obstacles) if (o.want === t.name && o.x > g.popX - 0.5 && o.x < g.x + 1) completeTask(o);
 }
 
@@ -238,7 +238,7 @@ function bail(why: string, o?: Obstacle | null): false {
   g.manual = null;
   sensor.window = null;
   g.respawnX = o ? o.end + 1.2 : g.x + 1;
-  say('Slam', why);
+  say('Slam', why, 'slam');
   playSound('bail');
   playHaptic('bail');
   return false;
@@ -253,6 +253,7 @@ export function step(dt: number) {
     g.wave.time += dt;
     if (g.wave.time > 0.4) g.wave = null;
   }
+  g.impact.time += dt;
   g.punch *= Math.exp(-dt * 11);
   if (g.hitStop > 0) {
     g.hitStop -= dt;
@@ -362,6 +363,7 @@ function lockIn(o: Obstacle, top: number) {
   playHaptic('land');
   g.grindOn = o;
   g.z = top;
+  g.impact = { time: 0, power: 0.4 };
   g.pose = null;
   g.poseTime = 0;
   g.poseHeld = 0;
@@ -382,6 +384,7 @@ function touchDown(dt: number, ground: number, o?: Obstacle) {
     if (g.stompWait > 0.3) bail('Stomp the landing', g.drop);
     return false;
   }
+  g.impact = { time: 0, power: g.drop ? 1 : 0.55 };
   if (g.drop) {
     g.wave = { x: g.x, y: g.y, z: ground, time: 0, power: 1 };
     g.punch = 0.9;

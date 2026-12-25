@@ -41,6 +41,11 @@ export const DECK: readonly Vec2[] = [1, -1].flatMap((d) => {
   return points;
 });
 
+/** How far the middle of the deck sags between the trucks under a full landing. */
+const FLEX = 0.055;
+
+export const sag = (x: number, squash: number) => -FLEX * squash * Math.max(0, 1 - (x / TRUCK_X) ** 2);
+
 /** How far the nose and tail rise at `x`. */
 export function kick(x: number) {
   const k = Math.max(0, Math.abs(x) - FLAT_HALF);

@@ -77,3 +77,28 @@ test('works offline after the first visit', async ({ page, context }) => {
   await page.reload();
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
 });
+
+test('the results count up to the score', async ({ page }) => {
+  await givePhone(page);
+  await page.goto('./#test');
+  await page.getByRole('button', { name: 'LA, schoolyard' }).click();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await hold(page, 'flat');
+  await expect(page.locator('#hud')).toBeVisible();
+  await expect(page.locator('#big')).toBeHidden({ timeout: 10_000 });
+  await page.evaluate(() => {
+    const { run } = (window as unknown as { spinskate: { app: { run: { x: number; length: number; score: number } } } })
+      .spinskate.app;
+    run.score = 4321;
+    run.x = run.length;
+  });
+  await expect(page.locator('#end .nums div').first()).toHaveText('4,321points');
+  await expect(page.locator('#end .record')).toContainText('new best');
+});
+
+test('nothing in the interface moves for people who asked for less motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});

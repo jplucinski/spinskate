@@ -25,6 +25,11 @@ it('can be ridden in landscape', () => {
   expect(ridePhone({ spot: 1, landscape: true })).toMatchObject({ finished: true, bails: 0 });
 });
 
+it('says which landings were clean and which were slams', () => {
+  const tones = new Set(ridePhone({ spot: 1, stomps: false }).tones);
+  expect(tones).toEqual(new Set(['plain', 'clean', 'slam']));
+});
+
 it('slams when a landing off stairs is not stomped', () => {
   const ride = ridePhone({ spot: 1, stomps: false });
   expect(ride.bails).toBeGreaterThan(0);

@@ -11,8 +11,17 @@ export interface BoardPose {
   place: (x: number, y: number, h: number) => Vec3;
   z: number;
   lift: number;
+  /** how far the rider's weight presses the board down, 1 = hardest landing; springs back past 0 */
+  squash: number;
   /** sideways across a rail or ledge */
   sliding: boolean;
+}
+
+/** The weight of a landing: full at once, then a quick damped spring, over in a quarter of a second. */
+export function landingSquash() {
+  const { impact, phase } = app.run;
+  if (phase !== 'roll' && phase !== 'grind') return 0;
+  return impact.power * Math.exp(-impact.time * 12) * Math.cos(impact.time * 20);
 }
 
 /** Where the board is now. Also remembers the angles in the trick, which the flick starts from. */
@@ -89,5 +98,5 @@ export function boardPose(): BoardPose {
     const h2 = x * sp + h1 * cp;
     return [g.x + x1 * cy - y1 * sy, g.y + x1 * sy + y1 * cy, z + lift + h2];
   };
-  return { place, z, lift, sliding };
+  return { place, z, lift, squash: landingSquash(), sliding };
 }

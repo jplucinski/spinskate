@@ -4,12 +4,15 @@ export type SoundName = 'pop' | 'whoosh' | 'catch' | 'land' | 'bail' | 'task';
 export type HapticName =
   'turn' | 'catch' | 'catch2' | 'notch' | 'pop' | 'flick' | 'land' | 'clean' | 'grind' | 'task' | 'bail';
 
+/** How a message should feel. */
+export type Tone = 'plain' | 'clean' | 'slam';
+
 /**
  * Everything the game logic tells the outside world. The logic never touches the screen,
  * the speaker or the motor itself, so it runs unchanged in unit tests.
  */
 interface GameEvents {
-  message: { title: string; detail: string };
+  message: { title: string; detail: string; tone: Tone };
   sound: { name: SoundName; power: number };
   haptic: { name: HapticName; power: number };
   theme: Palette;

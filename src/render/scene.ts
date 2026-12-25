@@ -14,6 +14,7 @@ import { drawProfile } from './profile';
 import { fixedRandom } from './random';
 import { floor, line, polygon, polyline, sealed } from './shapes';
 import { drawSkateboard } from './skateboard';
+import { landingSquash } from './skateboard-pose';
 
 export function drawScene() {
   const { width, height } = viewport;
@@ -57,7 +58,8 @@ function placeCamera() {
   const { width, height, landscape } = viewport;
   const g = app.run;
   const x = g.cameraX;
-  const z = g.cameraZ;
+  /* knees bend on landing */
+  const z = g.cameraZ - 0.14 * landingSquash();
   const y = g.y * 0.35;
   if (landscape) {
     const hill = hillAt(x + 3.5);

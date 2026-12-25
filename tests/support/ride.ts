@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { on } from '../../src/core/events';
+import { on, type Tone } from '../../src/core/events';
 import { viewport } from '../../src/core/viewport';
 import { isGrindable, type Obstacle } from '../../src/game/course';
 import { step } from '../../src/game/rider';
@@ -29,12 +29,16 @@ export function ridePhone({ spot, stance = 1, landscape = false, stomps = true, 
   const clock = vi.spyOn(performance, 'now').mockImplementation(() => time * 1000);
   const phone = new PhoneSimulator(landscape);
   const messages: string[] = [];
+  const tones: Tone[] = [];
   let finished = false;
   const stop = [
     on('finish', () => {
       finished = true;
     }),
-    on('message', ({ title, detail }) => messages.push(detail ? `${title}: ${detail}` : title)),
+    on('message', ({ title, detail, tone }) => {
+      messages.push(detail ? `${title}: ${detail}` : title);
+      tones.push(tone);
+    }),
   ];
   const readSensors = () => {
     const { acceleration, alpha } = phone.sample(time);
@@ -73,6 +77,7 @@ export function ridePhone({ spot, stance = 1, landscape = false, stomps = true, 
     bails: run.bails,
     score: run.score,
     messages,
+    tones,
     missed: run.obstacles.filter((o) => !o.done).map((o) => `${o.kind} ${o.want}`),
   };
 }

@@ -2,6 +2,7 @@ import { clamp } from '../core/math';
 import { SPOTS } from '../game/spots';
 import { app } from '../game/state';
 import { $, formatScore, show } from './dom';
+import { countUp, pop } from './motion';
 
 export const hud = $('#hud');
 export const banner = $('#big');
@@ -33,7 +34,10 @@ export function showCountdown() {
 }
 
 export function setCountdown(seconds: number) {
-  bannerTitle.textContent = String(Math.max(1, seconds));
+  const digit = String(Math.max(1, seconds));
+  if (bannerTitle.textContent === digit) return;
+  bannerTitle.textContent = digit;
+  pop(bannerTitle, 1.6);
 }
 
 export interface Results {
@@ -69,6 +73,9 @@ export function showResults({ passed, done, total, needed, isRecord, isLast }: R
     : `You need ${needed} tasks. Keep it flat to retry.`;
   show(hud, false);
   show(results, true);
+  const points = $('#end .nums b');
+  countUp(points, g.score, formatScore);
+  $('#end .nums div:last-child').classList.toggle('record', isRecord);
 }
 
 /** How long the phone has been held flat on the end screen, 0-1. */
