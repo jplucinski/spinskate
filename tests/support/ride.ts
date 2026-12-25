@@ -6,9 +6,11 @@ import { step } from '../../src/game/rider';
 import { app, nextObstacle, pavement, speedAt, startRun, wantedTrick } from '../../src/game/state';
 import { type Gesture, gestureFor, poseFor, type Stance } from '../../src/game/tricks';
 import { onMotion } from '../../src/input/motion';
+import { sensitivity } from '../../src/input/sensitivity';
 import { calibrate, resetPose, sensor } from '../../src/input/sensor';
 import { slideDetector } from '../../src/input/slide';
 import { onOrientation } from '../../src/input/spin';
+import { startTuning, type TuningStep, tuning } from '../../src/input/tuning';
 import { PhoneSimulator } from './phone';
 
 const FRAME = 1 / 60;
@@ -19,15 +21,24 @@ export interface RideOptions {
   landscape?: boolean;
   /** knock the phone on every landing off stairs */
   stomps?: boolean;
+  /** how hard this player moves the phone, 1 = average */
+  strength?: number;
   /** seconds */
   limit?: number;
 }
 
 /** Rides a spot the way a player would: only by moving a simulated phone. */
-export function ridePhone({ spot, stance = 1, landscape = false, stomps = true, limit = 90 }: RideOptions) {
+export function ridePhone({
+  spot,
+  stance = 1,
+  landscape = false,
+  stomps = true,
+  strength = 1,
+  limit = 90,
+}: RideOptions) {
   let time = 1;
   const clock = vi.spyOn(performance, 'now').mockImplementation(() => time * 1000);
-  const phone = new PhoneSimulator(landscape);
+  const phone = new PhoneSimulator(landscape, strength);
   const messages: string[] = [];
   const tones: Tone[] = [];
   let finished = false;
@@ -134,4 +145,37 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean) {
     if (gesture && time - flickedAt < (gesture.scoop ? 0.24 : 0.2))
       phone.targetForward = gesture.side * (gesture.scoop ? -0.4 : 0.4);
   };
+}
+
+/** Goes through the whole calibration with a simulated player. */
+export function tunePhone(strength: number) {
+  let time = 1;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => time * 1000);
+  const phone = new PhoneSimulator(false, strength);
+  Object.assign(viewport, { landscape: false, rotation: 0 });
+  Object.assign(app, { mode: 'tune', demo: true });
+  Object.assign(sensor, { time: 0, gravity: [0, 0, 9.81], quickTilt: [0, 0], mutedUntil: 0, alpha: null });
+  resetPose();
+  startTuning();
+  const sizes: Partial<Record<TuningStep, number[]>> = {};
+  let movedAt = time;
+  for (const end = time + 40; time < end && tuning.step !== 'done'; time += FRAME) {
+    const since = time - movedAt;
+    phone.targetForward = 0;
+    if (tuning.step === 'tilt') phone.targetForward = since < 0.7 ? 0 : since < 1.1 ? -0.38 : since < 1.3 ? 0.4 : 0;
+    if (since > 1.8) {
+      movedAt = time;
+      if (tuning.step === 'slide') phone.slide(tuning.sizes.length % 2 ? 1 : -1, 0.24, time);
+      if (tuning.step === 'spin') phone.twist(40, time);
+      if (tuning.step === 'stomp') phone.knock(time);
+    }
+    const { acceleration, alpha } = phone.sample(time);
+    onOrientation({ alpha });
+    const [x, y, z] = acceleration;
+    onMotion({ accelerationIncludingGravity: { x, y, z } });
+    sizes[tuning.step] = [...tuning.sizes];
+  }
+  clock.mockRestore();
+  app.mode = 'menu';
+  return { finished: tuning.step === 'done', levels: { ...sensitivity }, sizes };
 }

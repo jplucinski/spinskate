@@ -8,13 +8,15 @@ import { SPOTS } from './game/spots';
 import { app, startRun } from './game/state';
 import { boardAxes, calibrate, releaseFeet, resetPose, sensor } from './input/sensor';
 import { slideDetector } from './input/slide';
+import { startTuning, stopTuning, tuning } from './input/tuning';
 import { requestMotion } from './platform/motion-access';
 import { enterFullscreen, keepAwake } from './platform/screen';
 import { saveProgress } from './platform/storage';
 import { reloadIfStale, watchForUpdates } from './platform/updates';
-import { $$, show } from './ui/dom';
+import { $, $$, show } from './ui/dom';
 import { initMenu, menu, showNotice, updateMenu } from './ui/menu';
 import { banner, hud, results, setCountdown, setRing, showCountdown, showPause, showResults } from './ui/overlays';
+import { hideSensitivity, initSensitivity, showSensitivity, showTuning, updateTuning } from './ui/sensitivity';
 
 /* The way through the game: menu -> pause ("Ready") -> count -> run -> end -> count... */
 
@@ -42,15 +44,16 @@ function toMenu() {
   reloadIfStale();
 }
 
+const noSensorText = () =>
+  navigator.maxTouchPoints > 0
+    ? 'No sensor data. Open this page in Safari or Chrome, not in an app, and allow motion.'
+    : 'Open this page on a phone. A computer has no motion sensor.';
+
 async function play() {
   unlockAudio();
   showNotice(null);
   if (!(await requestMotion())) {
-    showNotice(
-      navigator.maxTouchPoints > 0
-        ? 'No sensor data. Open this page in Safari or Chrome, not in an app, and allow motion.'
-        : 'Open this page on a phone. A computer has no motion sensor.',
-    );
+    showNotice(noSensorText());
     return;
   }
   void enterFullscreen();
@@ -61,6 +64,24 @@ async function play() {
   say('');
   show(menu, false);
   pause('Ready');
+}
+
+async function tune() {
+  unlockAudio();
+  if (!(await requestMotion())) return showSensitivity(noSensorText());
+  /* closed while the browser was asking for the sensor */
+  if (app.mode !== 'menu') return;
+  app.mode = 'tune';
+  void keepAwake();
+  startTuning();
+  showTuning();
+}
+
+function endTuning() {
+  stopTuning();
+  saveProgress();
+  app.mode = 'menu';
+  showSensitivity();
 }
 
 function pause(title = 'Paused') {
@@ -103,6 +124,18 @@ function finish() {
 
 export function initFlow() {
   initMenu(play);
+  $('#sensitivity').onclick = () => {
+    show(menu, false);
+    showSensitivity();
+  };
+  initSensitivity(
+    tune,
+    () => {
+      hideSensitivity();
+      show(menu, true);
+    },
+    endTuning,
+  );
   for (const b of $$('.tomenu')) b.onclick = toMenu;
   on('finish', finish);
   /* never in the middle of a ride */
@@ -122,6 +155,10 @@ export function advance(dt: number) {
       demoRider();
       step(dt / 2);
       step(dt / 2);
+      break;
+    case 'tune':
+      updateTuning();
+      if (tuning.step === 'done') endTuning();
       break;
     case 'pause':
       if (sensor.flatFor > HOLD.start) count();

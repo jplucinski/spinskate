@@ -4,6 +4,7 @@ import { normalize, sub, type Vec2, type Vec3 } from '../core/vector';
 import { currentGoal, type Goal } from '../game/coach';
 import { app, pavement } from '../game/state';
 import type { Gesture } from '../game/tricks';
+import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { disc, polygon, polyline } from './shapes';
 
@@ -30,7 +31,10 @@ function gesturePath({ side, scoop, flip, deep }: Gesture): [from: Vec2, to: Vec
 /** The press is right: now flick. */
 function isPressed({ side, scoop }: Gesture) {
   if (app.run.phase === 'air') return true;
-  return sensor.forward * -side > 0.24 && (!scoop || app.demo || !!sensor.gyro || sensor.press?.scoop === scoop);
+  return (
+    sensor.forward * -side > 0.24 / gain('tilt') &&
+    (!scoop || app.demo || !!sensor.gyro || sensor.press?.scoop === scoop)
+  );
 }
 
 /** The pad under the skateboard: dot = phone tilt, arrow = gesture to do, arc = spin to do. */
@@ -48,7 +52,8 @@ export function drawGauge() {
 
   const across = g.phase === 'grind' ? sensor.left : sensor.slide;
   const dot = (forward: number, left: number) => {
-    let [a, b] = [forward * SCALE, left * SCALE];
+    const scale = SCALE * (g.phase === 'grind' ? gain('tilt') : 1);
+    let [a, b] = [forward * SCALE * gain('tilt'), left * scale];
     const m = Math.hypot(a, b);
     if (m > RADIUS) {
       a *= RADIUS / m;

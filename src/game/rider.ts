@@ -1,5 +1,6 @@
 import { emit, playHaptic, playSound, type Tone } from '../core/events';
 import { clamp, lerp } from '../core/math';
+import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
@@ -356,6 +357,9 @@ function fly(dt: number, previousX: number, o?: Obstacle) {
   return true;
 }
 
+/** Tilting further than this for long is a slam. Players who tilt a lot get more room. */
+const tiltLimit = (limit: number) => Math.min(0.95, limit / Math.min(1, gain('tilt')));
+
 function lockIn(o: Obstacle, top: number) {
   const g = app.run;
   landTrick(false);
@@ -410,13 +414,14 @@ function grind(dt: number) {
   const o = g.grindOn;
   if (!o) return true;
   const { forward, left } = sensor;
-  g.tiltedTime = Math.hypot(forward, left) > 0.8 ? g.tiltedTime + dt : 0;
+  g.tiltedTime = Math.hypot(forward, left) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
   if (g.tiltedTime > 0.45) return bail('Too much tilt', o);
 
   /* a pose once taken is easier to keep than to enter */
   const [poseForward, poseLeft] = (g.pose || '0,0').split(',').map(Number);
+  const [stay, enter] = [0.19 / gain('tilt'), 0.27 / gain('tilt')];
   const axis = (v: number, held: number) =>
-    v > (held > 0 ? 0.19 : 0.27) ? 1 : v < (held < 0 ? -0.19 : -0.27) ? -1 : 0;
+    v > (held > 0 ? stay : enter) ? 1 : v < -(held < 0 ? stay : enter) ? -1 : 0;
   const pose = `${axis(forward, poseForward)},${axis(left, poseLeft)}`;
   if (pose !== g.candidatePose) {
     g.candidatePose = pose;
@@ -455,10 +460,11 @@ function roll(dt: number, o?: Obstacle) {
   g.z = pavement(g.x);
   if (o && (isSolid(o) || (g.x > o.x + 0.25 && g.x < o.end - 0.3)))
     return bail('Press the tail and flick before the obstacle', o);
-  g.tiltedTime = Math.abs(left) > 0.72 || Math.abs(forward) > 0.8 ? g.tiltedTime + dt : 0;
+  g.tiltedTime = Math.abs(left) > tiltLimit(0.72) || Math.abs(forward) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
   if (g.tiltedTime > 0.5) return bail('Land flat');
 
-  const balancing = g.sinceLanding > 0.45 && Math.abs(forward) > 0.25 && Math.abs(left) < 0.3;
+  const balancing =
+    g.sinceLanding > 0.45 && Math.abs(forward) > 0.25 / gain('tilt') && Math.abs(left) < 0.3 / gain('tilt');
   if (!balancing) {
     g.manual = null;
     g.manualTime = 0;

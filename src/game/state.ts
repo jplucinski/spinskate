@@ -4,7 +4,7 @@ import { buildCourse, hillHeight, type Obstacle, pavementAt, speedOn } from './c
 import { SPOTS, type Spot } from './spots';
 import type { Side, Stance } from './tricks';
 
-export type Mode = 'menu' | 'pause' | 'count' | 'run' | 'end';
+export type Mode = 'menu' | 'tune' | 'pause' | 'count' | 'run' | 'end';
 
 /** The trick in the air. Angles in radians, times in seconds. */
 export interface Trick {

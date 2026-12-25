@@ -38,6 +38,10 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
+## Sensitivity
+
+People move their phones with different strength. Under Sensitivity in the menu, press Calibrate and make each movement three times: an ollie, a slide, a spin and a stomp. The game sets itself to your hands. You can also change each of the four by hand, in five steps. The phone remembers the result.
+
 ## Spots
 
 Flat with a trick trainer, then LA, Philly and SF with stairs, gaps, ledges and rails. Two of the SF spots are downhill streets.
@@ -85,7 +89,7 @@ The browser tests need Chromium once: `pnpm exec playwright install chromium`. T
 
 The rules talk to the rest through typed events in `src/core/events.ts`, so the unit tests ride whole spots without a browser.
 
-Where to change things: spots and colours in `src/game/spots.ts`, gesture sensitivity in `LIMITS` in `src/input/motion.ts`, `SLIDE` in `src/input/slide.ts` and `TWIST` in `src/input/sensor.ts`. Adding `#test` to the address exposes `spinskate` in the console.
+Where to change things: spots and colours in `src/game/spots.ts`, gesture thresholds in `LIMITS` in `src/input/motion.ts`, `SLIDE` in `src/input/slide.ts` and `TWIST` in `src/input/sensor.ts`, the player's levels in `src/input/sensitivity.ts` and the calibration in `src/input/tuning.ts`. Adding `#test` to the address exposes `spinskate` in the console.
 
 ### Deployment
 

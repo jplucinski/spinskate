@@ -130,3 +130,25 @@ test('a new version waits for the end of the ride', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect.poll(() => loads).toBe(1);
 });
+
+test('sensitivity is set by hand and remembered', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Sensitivity' }).click();
+  await page.getByRole('button', { name: 'Slide: more sensitive' }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Sensitivity' }).click();
+  await expect(page.getByRole('img', { name: 'Slide: 4 of 5' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Tilt: 3 of 5' })).toBeVisible();
+});
+
+test('calibration starts when the phone is flat and can be cancelled', async ({ page }) => {
+  await givePhone(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Sensitivity' }).click();
+  await page.getByRole('button', { name: 'Calibrate' }).click();
+  await expect(page.getByRole('heading', { name: 'Lay it flat' })).toBeVisible();
+  await hold(page, 'flat');
+  await expect(page.locator('#tune')).toContainText('0 of 3');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('heading', { name: 'Sensitivity' })).toBeVisible();
+});

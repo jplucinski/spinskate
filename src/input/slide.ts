@@ -13,7 +13,7 @@ export interface Slide {
  * Finds the phone being slid in its own plane: a push one way, then braking the other way.
  * A tilt only pushes one way and a vibration flips sign every sample, so both are rejected.
  */
-export const slideDetector = {
+export const createSlideDetector = () => ({
   base: 0,
   accel: 0,
   velocity: 0,
@@ -75,4 +75,7 @@ export const slideDetector = {
     }
     return null;
   },
-};
+});
+
+/** The one used while riding. */
+export const slideDetector = createSlideDetector();

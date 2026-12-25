@@ -5,9 +5,21 @@ import { viewport } from '../core/viewport';
 import { flick, pop } from '../game/rider';
 import { app, wantedTrick } from '../game/state';
 import { gestureFor, isGrind } from '../game/tricks';
-import { boardAxes, type FlickWindow, GRAVITY, now, type Press, sensor, TWIST, tiltFromNeutral } from './sensor';
+import { gain } from './sensitivity';
+import {
+  boardAxes,
+  type FlickWindow,
+  GRAVITY,
+  now,
+  type Press,
+  quickForward,
+  sensor,
+  TWIST,
+  tiltFromNeutral,
+} from './sensor';
 import { SLIDE, type Slide, slideDetector } from './slide';
 import { spinOffset } from './spin';
+import { feedTuning } from './tuning';
 
 /** Tilts are sines of the angle, times are seconds. */
 const LIMITS = {
@@ -41,6 +53,7 @@ export function onMotion(event: MotionSample) {
     app.run.stomp = app.run.airTime || 0.01;
     playHaptic('pop', 0.6);
   }
+  if (app.mode === 'tune') feedTuning(accel, dt, time);
   if (app.demo) return;
   readTilt(dt, isQuiet(accel));
   if (app.mode === 'run') readFeet(accel, dt, time);
@@ -101,7 +114,7 @@ function hearsStomp(accel: Vec3, time: number) {
   if (app.mode !== 'run' || app.demo || g.phase !== 'air' || !g.drop || g.stomp) return false;
   if (time <= sensor.mutedUntil || !(g.speedZ < 0 || g.stompWait)) return false;
   const m = Math.hypot(...sensor.gravity) || 1;
-  return Math.abs(dot(accel, sensor.gravity) / m - m) > LIMITS.stomp;
+  return Math.abs(dot(accel, sensor.gravity) / m - m) > LIMITS.stomp / gain('stomp');
 }
 
 function readTilt(dt: number, quiet: boolean) {
@@ -124,13 +137,10 @@ function readFeet(accel: Vec3, dt: number, time: number) {
   const g = app.run;
   const axes = boardAxes();
   const sideways = dot2(accel, axes.left);
-  const slide = rejectSpin(slideDetector.feed(sensor.gyro ? spinOffset.remove(sideways, dt) : sideways, dt, time));
+  const steady = sensor.gyro ? spinOffset.remove(sideways, dt) : sideways;
+  const slide = rejectSpin(slideDetector.feed(steady * gain('slide'), dt, time));
   const sincePop = time - sensor.lastPop;
-  const forward =
-    -(
-      (sensor.quickTilt[0] - sensor.neutral[0]) * axes.forward[0] +
-      (sensor.quickTilt[1] - sensor.neutral[1]) * axes.forward[1]
-    ) - (sensor.gyro ? spinOffset.centripetal : 0);
+  const forward = (quickForward() - (sensor.gyro ? spinOffset.centripetal : 0)) * gain('tilt');
 
   if (sensor.gyro) {
     if (!sensor.press && !sensor.window && (sensor.spinPeak < 0.7 || sincePop < 0.9))
@@ -168,7 +178,8 @@ function rejectSpin(slide: Slide | null) {
   const asked = want && !isGrind(want) ? gestureFor(want, app.stance) : null;
   const strictness = !asked?.scoop ? 1 : asked.flip === slide.dir ? 0.7 : asked.flip ? 1 : 1.5;
   const perSpin = spinOffset.evidence > 1.5 ? 0.045 : 0.07;
-  return slide.impulse < SLIDE.push + sensor.spinPeak * perSpin * strictness ? null : slide;
+  const leak = (sensor.spinPeak / gain('spin')) * gain('slide') * perSpin * strictness;
+  return slide.impulse < SLIDE.push + leak ? null : slide;
 }
 
 function trackTwist(foot: Press | FlickWindow) {

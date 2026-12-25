@@ -40,7 +40,8 @@
           <div id="spots" role="group" aria-label="Spot"></div>
           <div class="row">
             <button type="button" id="play">Play</button
-            ><button type="button" id="howto" class="ghost">How to play</button>
+            ><button type="button" id="howto" class="ghost">How&nbsp;to play</button
+            ><button type="button" id="sensitivity" class="ghost">Sensitivity</button>
           </div>
         </div>
       </section>
@@ -57,6 +58,23 @@
           <li><b>Landscape:</b> turn the phone before you lay it flat</li>
         </ul>
         <div class="row foot"><button type="button" id="back">Back</button><small id="version"></small></div>
+      </section>
+      <section id="sense" class="card" hidden>
+        <h2>Sensitivity</h2>
+        <div id="levels"></div>
+        <p id="sensemsg" role="status" hidden></p>
+        <div class="row">
+          <button type="button" id="calibrate">Calibrate</button
+          ><button type="button" id="senseback" class="ghost">Back</button>
+        </div>
+      </section>
+      <section id="tune" class="card" hidden>
+        <div>
+          <h2>Lay it flat</h2>
+          <p></p>
+        </div>
+        <b></b>
+        <button type="button" id="tunecancel" class="ghost">Cancel</button>
       </section>
       <div id="big" hidden>
         <b></b>

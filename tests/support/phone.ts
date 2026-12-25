@@ -26,14 +26,18 @@ export class PhoneSimulator {
   private knockedAt = -9;
   private seed = 7;
 
-  constructor(private readonly landscape = false) {}
+  /** `strength` 1 = average hands */
+  constructor(
+    private readonly landscape = false,
+    private readonly strength = 1,
+  ) {}
 
   slide(direction: number, impulse: number, time: number, length = 0.2) {
-    this.slides.push({ start: time, length, size: (direction * impulse * Math.PI) / length });
+    this.slides.push({ start: time, length, size: (direction * impulse * this.strength * Math.PI) / length });
   }
 
   twist(degrees: number, time: number, length = 0.22) {
-    this.twists.push({ start: time, length, size: degrees * DEG });
+    this.twists.push({ start: time, length, size: degrees * this.strength * DEG });
   }
 
   /** a quick down-up */
@@ -45,10 +49,10 @@ export class PhoneSimulator {
   sample(time: number): { acceleration: Vec3; alpha: number } {
     if (this.upright) return { acceleration: this.noisy([0, 8, 5.6]), alpha: this.alpha(0) };
 
-    const forward = this.forward + (this.targetForward - this.forward) * 0.28;
+    const forward = this.forward + (this.targetForward * this.strength - this.forward) * 0.28;
     const jerk = (forward - this.forward) * 6;
     this.forward = forward;
-    this.left += (this.targetLeft - this.left) * 0.28;
+    this.left += (this.targetLeft * this.strength - this.left) * 0.28;
 
     let sideways = 0;
     this.slides = this.slides.filter((s) => time - s.start < s.length);
@@ -76,7 +80,7 @@ export class PhoneSimulator {
     const alongBoard = -this.forward * G - jerk - rate * rate * offset;
     const acrossBoard = -this.left * G + sideways;
     const k = (time - this.knockedAt) / 0.18;
-    const knock = k > 0 && k < 1 ? 6 * Math.sin(k * 2 * Math.PI) : 0;
+    const knock = k > 0 && k < 1 ? 6 * this.strength * Math.sin(k * 2 * Math.PI) : 0;
     const down = Math.sqrt(1 - this.forward ** 2 - this.left ** 2) * G + knock;
     const [x, y]: Vec2 = this.landscape ? [alongBoard, acrossBoard] : [-acrossBoard, alongBoard];
     return { acceleration: this.noisy([x, y, down]), alpha: this.alpha(yaw) };

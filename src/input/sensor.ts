@@ -101,6 +101,13 @@ export function calibrate() {
   sensor.neutral = [sensor.gravity[0] / m, sensor.gravity[1] / m];
 }
 
+/** Tilt forward from level, quick enough for a flick. */
+export function quickForward() {
+  const { forward } = boardAxes();
+  const [x, y] = sensor.quickTilt;
+  return -((x - sensor.neutral[0]) * forward[0] + (y - sensor.neutral[1]) * forward[1]);
+}
+
 export function releaseFeet() {
   sensor.press = null;
   sensor.window = null;
