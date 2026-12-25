@@ -490,7 +490,9 @@ function gauge(C,cream){if(g.st==='bail'||mode==='end')return;const z=(g.st==='g
 function target(){const o=goal(),w=g.tr?g.s.train[g.tr.i]:o?.want;if(!w)return null;const gr=o&&(o.type==='rail'||o.type==='ledge');
  if(gr&&g.st!=='roll'){const[f,l]=poseOf(w),k=f&&l?.9:1.05;return{a:[f*k,l*k],b:[0,0],arrow:false,on:false,f,l}}
  const q=gest(gr?'Ollie':w);return{...q,gr,arrow:true,on:g.st==='air'||S.f*-q.side>.24&&(!q.sc||demo||S.gyro||S.load?.sc===q.sc),a:q.sc&&S.gyro===false?(q.deep?[-q.side*1.13,q.sc*1.13]:[-q.side*.95,q.sc*.92]):[-q.side*1.15,0],b:q.sc&&S.gyro!==false?[q.side*.1,q.fl*1.45]:[q.side*(q.fl?1.05:1.45),q.fl*1.08],spin:q.sc&&!q.fl&&S.gyro!==false}}
-const OUT=[],MID=.54;{const n=11,W=.24;for(const d of[1,-1]){if(d>0)OUT.push([.3,-W],[MID,-W]);else OUT.push([-.3,W],[-MID,W]);for(let i=0;i<=n;i++){const t=-Math.PI/2+Math.PI*i/n,c=Math.cos(t),q=Math.sin(t);OUT.push([d*(.62+.3*Math.pow(c,.9)),d*W*q])}if(d>0)OUT.push([MID,W],[.3,W]);else OUT.push([-MID,-W],[-.3,-W])}}
+/* Everything below is to scale, 1 inch = IN: deck 8.25 x 32, wheelbase 14.25, nose 7, tail 6.5, 52 mm wheels, 53 mm trucks, EU 43 shoes */
+const IN=.0575,WB=14.25/2*IN,BP=2.125/2*IN,TX=WB+BP,DW=8.25/2*IN,NOSE=WB+2*BP+7*IN,TAIL=WB+2*BP+6.5*IN,MID=WB+2*BP+.5*IN,PLY=.014,WR=1.02*IN,AX=-(PLY+2.09*IN),RIDE=WR-AX;
+const OUT=[];{const n=12;for(const d of[1,-1]){const e=d>0?NOSE:TAIL,c0=e-.29;OUT.push([d*.3,-d*DW],[d*MID,-d*DW]);for(let i=0;i<=n;i++){const t=-Math.PI/2+Math.PI*i/n;if(c0>MID||Math.cos(t)*.29>MID-c0)OUT.push([d*(c0+.29*Math.cos(t)),d*DW*Math.sin(t)])}OUT.push([d*MID,d*DW],[d*.3,d*DW])}}
 function board(C,cream,wood){
  const grip='#23211e',t=g.trick,m=g.st;let ro=0,yaw=0,pi=0,z=g.z;
  const tf=Math.asin(clamp(S.f,-.7,.7)),tl=Math.asin(clamp(S.l,-.7,.7));
@@ -503,12 +505,12 @@ function board(C,cream,wood){
  if(m==='roll'&&S.gyro)yaw+=S.tw;
  if(m==='roll')z+=Math.abs(Math.sin(pi))*.45;
  if(m==='bail'){const u=Math.min(g.bailT/.7,1);ro=lerp(g.br||0,g.br<0?-3*Math.PI:3*Math.PI,1-(1-u)*(1-u));yaw=(g.by||0)+u*1.4;z+=Math.max(0,Math.sin(Math.min(g.bailT/.7,1)*Math.PI))*.6}
- const rail=m==='grind'&&g.ob?.type==='rail';g.lift=lerp(g.lift??.2,m==='bail'?.12:rail?(slide?.05:.155):.2,.3);
+ const rail=m==='grind'&&g.ob?.type==='rail';g.lift=lerp(g.lift??RIDE,m==='bail'?.12:rail?(slide?.03:.017-AX):RIDE,.3);
  const lift=g.lift,cr=Math.cos(ro),sr=Math.sin(ro),cp=Math.cos(pi),sp=Math.sin(pi),cy=Math.cos(yaw),sy=Math.sin(yaw);
  const T=(x,y,h)=>{const y1=y*cr-h*sr,h1=y*sr+h*cr,x1=x*cp-h1*sp,h2=x*sp+h1*cp;return[g.x+x1*cy-y1*sy,g.y+x1*sy+y1*cy,z+lift+h2]};
  if(g.rib){if(t?.big&&!t.wait&&!t.caught)g.rib.push([.92,-.92].map(x=>{const p=T(x,0,.05);return[p[0]-g.x,p[1]-g.y,p[2]-z]}));else g.rib.splice(0,2);if(g.rib.length>16)g.rib.shift();if(!g.rib.length)g.rib=null;
   else for(const e of[0,1]){const A=[],B=[],n=g.rib.length;g.rib.forEach((q,i)=>{const p=q[e],w=.13*(i+1)/n;A.push([g.x+p[0],g.y+p[1],z+p[2]+w]);B.unshift([g.x+p[0],g.y+p[1],z+p[2]-w])});if(n>1)poly([...A,...B],e?C.sun:C.mark)}}
- const kick=x=>{const k=Math.max(0,Math.abs(x)-MID);return k<.1?k*k*2.4:k*.48-.024},o=over(g.x),sz=surf(g.x);
+ const kick=x=>{const k=Math.max(0,Math.abs(x)-MID);return k<.1?k*k*2:k*.4-.02},o=over(g.x),sz=surf(g.x);
  if(o?.type!=='gap'&&m!=='grind')poly(OUT.map(([x,y])=>{const p=T(x,y,0);return[p[0],p[1],sz+.014]}),'rgba(25,20,14,.38)');
  const c=T(0,0,0),up=sub(T(0,0,1),c),top=d3(up,sub(g.hl?[cam.p[0],cam.p[1],cam.p[2]-hill(g.x)]:cam.p,c))>0;
  /* solid parts of the board: only the faces turned to the camera are drawn, each shaded by its own angle */
@@ -516,38 +518,38 @@ function board(C,cream,wood){
   part=(faces,col)=>{const F=faces.map(f=>f.map(p=>T(...p))),o=mean(F.map(mean));for(const f of F){const m=mean(f),a=sub(f[1],f[0]),b=sub(f[2],f[1]);let n=nm([a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]);if(d3(n,sub(m,o))<0)n=n.map(v=>-v);if(d3(n,sub(eye,m))>0){const c=mix(col,n[2]*.14-(Math.abs(n[0])*.1));poly(f,c,c,.6)}}},
   prism=(A,B)=>[A,B,...A.map((_,i)=>{const j=(i+1)%A.length;return[A[i],A[j],B[j],B[i]]})],
   brick=(x,y,h0,h1,rx,ry,col)=>{const q=h=>[[x-rx,y-ry,h],[x+rx,y-ry,h],[x+rx,y+ry,h],[x-rx,y+ry,h]];part(prism(q(h0),q(h1)),col)},
-  AX=-.132,WR=.068,ring=(x,y,R,n=16,a0=0,a1=TAU)=>Array.from({length:n+(a1-a0<TAU?1:0)},(_,i)=>{const a=a0+(a1-a0)*i/n;return[x+R*Math.cos(a),y,AX+R*Math.sin(a)]}),turnA=-(m==='roll'||m==='air'?g.x:0)/WR*.35;
- const wheel=(x,d)=>{const y0=d*.168,y1=d*.24;part(prism(ring(x,y0,WR),ring(x,y1,WR)),cream);const a=T(x,y1,AX),b=T(x,y0,AX);if(d3(sub(a,b),sub(eye,a))<=0)return;
+  ring=(x,y,R,n=16,a0=0,a1=TAU)=>Array.from({length:n+(a1-a0<TAU?1:0)},(_,i)=>{const a=a0+(a1-a0)*i/n;return[x+R*Math.cos(a),y,AX+R*Math.sin(a)]}),turnA=-(m==='roll'||m==='air'?g.x:0)/WR*.35;
+ const wheel=(x,d)=>{const y0=d*(DW-1.26*IN),y1=d*DW;part(prism(ring(x,y0,WR),ring(x,y1,WR)),cream);const a=T(x,y1,AX),b=T(x,y0,AX);if(d3(sub(a,b),sub(eye,a))<=0)return;
    const f=(A,c)=>poly(A.map(p=>T(...p)),c);f(ring(x,y1,WR*.86),mix(cream,-.1));for(const k of[0,Math.PI])f([...ring(x,y1,WR*.84,7,turnA+k,turnA+k+1.9),...ring(x,y1,WR*.6,7,turnA+k,turnA+k+1.9).reverse()],C.mark);f(ring(x,y1,WR*.5),mix(cream,-.28));f(ring(x,y1,WR*.4,12),'#b9bcbb');f(ring(x,y1,WR*.17,8),'#4a4a48')};
- const truck=e=>{const x=.42*e,al='#aeb2b1',i=-e;
-   const P=[()=>brick(x,0,-.05,-.024,.085,.056,'#7d8282'),()=>brick(x+i*.045,0,-.105,-.05,.022,.022,C.mark),
-    ()=>{const f=(u)=>[[x+u,-.05,-.058],[x+u,.05,-.058],[x+u,.155,AX+.017],[x+u,.155,AX-.015],[x+u,-.155,AX-.015],[x+u,-.155,AX+.017]];part(prism(f(-.024),f(.024)),al)},
-    ()=>wheel(x,1),()=>wheel(x,-1)],at=[[x,0,-.037],[x+i*.045,0,-.08],[x,0,AX],[x,.2,AX],[x,-.2,AX]].map(p=>{const v=sub(T(...p),eye);return d3(v,v)});
+ const truck=e=>{const x=TX*e,al='#aeb2b1',i=-e;
+   const P=[()=>brick(x,0,-.04,-PLY,BP+.03,.066,'#7d8282'),()=>brick(x+i*.042,0,-.1,-.04,.022,.022,C.mark),
+    ()=>{const f=(u)=>[[x+u,-.045,-.055],[x+u,.045,-.055],[x+u,.16,AX+.017],[x+u,.16,AX-.015],[x+u,-.16,AX-.015],[x+u,-.16,AX+.017]];part(prism(f(-.024),f(.024)),al)},
+    ()=>wheel(x,1),()=>wheel(x,-1)],at=[[x,0,-.037],[x+i*.042,0,-.07],[x,0,AX],[x,.2,AX],[x,-.2,AX]].map(p=>{const v=sub(T(...p),eye);return d3(v,v)});
    P.map((f,k)=>[at[k],f]).sort((a,b)=>b[0]-a[0]).forEach(q=>q[1]())};
- const wheels=()=>{const D=e=>{const v=sub(T(.42*e,0,AX),eye);return d3(v,v)};(D(1)>D(-1)?[1,-1]:[-1,1]).forEach(truck)};
+ const wheels=()=>{const D=e=>{const v=sub(T(TX*e,0,AX),eye);return d3(v,v)};(D(1)>D(-1)?[1,-1]:[-1,1]).forEach(truck)};
  /* seven-ply deck: three visible veneers on the edge, grip on top, graphic below; the bent nose and tail catch the light differently */
- const deck=()=>{const at=h=>OUT.map(([x,y])=>T(x,y,kick(x)+h+Math.abs(y)*.03)),L=[-.024,-.009,.007,.024].map(at),ply=[wood,'#a8492c',mix(wood,.18)],E=top?L[3]:L[0],F=top?L[0]:L[3];poly(F,wood,wood,1);
+ const deck=()=>{const at=h=>OUT.map(([x,y])=>T(x,y,kick(x)+h+Math.max(0,Math.abs(y)-.08)*.09)),L=[-PLY,-PLY/3,PLY/3,PLY].map(at),ply=[wood,'#a8492c',mix(wood,.18)],E=top?L[3]:L[0],F=top?L[0]:L[3];poly(F,wood,wood,1);
    for(let k=0;k<3;k++){const q=top?k:2-k;for(let i=0;i<OUT.length;i++){const n=(i+1)%OUT.length;poly([L[q][i],L[q][n],L[q+1][n],L[q+1][i]],ply[q],ply[q],.6)}}
-   const h=top?.024:-.024,sf=top?grip:'#6f7d45',sec=(a,b,c)=>{const I=OUT.map((p,i)=>i).filter(i=>OUT[i][0]>=a&&OUT[i][0]<=b);poly(I.map(i=>E[i]),c,c,.8)};
+   const h=top?PLY:-PLY,sf=top?grip:'#6f7d45',sec=(a,b,c)=>{const I=OUT.map((p,i)=>i).filter(i=>OUT[i][0]>=a&&OUT[i][0]<=b);poly(I.map(i=>E[i]),c,c,.8)};
    poly(E,sf);sec(MID-.001,2,mix(sf,top?.045:.12));sec(-2,-MID+.001,mix(sf,top?.045:-.12));
-   if(top)poly([[-.5,-.12],[.5,-.12],[.5,.12],[-.5,.12]].map(([x,y])=>T(x,y,h)),mix(sf,-.1));
+   if(top)poly([[-MID,-.08],[MID,-.08],[MID,.08],[-MID,.08]].map(([x,y])=>T(x,y,h)),mix(sf,-.1));
    else{const f=(R,x,c)=>poly(Array.from({length:20},(_,i)=>T(x+R*Math.cos(i/20*TAU),R*Math.sin(i/20*TAU),h)),c);f(.19,0,'#e3a13f');f(.12,0,'#b9441f');for(const d of[-1,1])poly([[.22,0],[.3,.1],[.54,.1],[.62,0],[.54,-.1],[.3,-.1]].map(([x,y])=>T(x*d,y,h)),cream)}
-   if(top)for(const e of[-1,1])for(const u of[-.05,.05])for(const y of[-.034,.034])poly(Array.from({length:6},(_,i)=>T(.42*e+u+.012*Math.cos(i/6*TAU),y+.012*Math.sin(i/6*TAU),h+.002)),'#a9aaa6')};
+   if(top)for(const e of[-1,1])for(const u of[-BP,BP])for(const y of[-.81*IN,.81*IN])poly(Array.from({length:6},(_,i)=>T(TX*e+u+.012*Math.cos(i/6*TAU),y+.012*Math.sin(i/6*TAU),h+.002)),'#a9aaa6')};
  top?(wheels(),deck()):(deck(),wheels());
  /* two shoes, toes right for regular and left for goofy; the feet slide on the deck along with the phone tilt */
  const ld=clamp(-S.f*2.6,-1,1),sl=clamp((m==='grind'?S.l:S.px)*2,-1,1),u=t?t.wait?t.t/.19*.25:.25+.75*clamp(t.t/(t.dur+.06),0,1):0,k=Math.sin(Math.PI*u),on=m==='roll'||m==='grind';
  const spin=t&&!t.wait&&(t.fl||t.sc)&&t.t<t.dur;
- const base=[[.36-Math.max(0,ld)*.16+Math.max(0,-ld)*.34,0],[-.42-Math.max(0,ld)*.34+Math.max(0,-ld)*.16,0]].map(([x,y],i)=>{
-  if(on)return T(x,y+sl*(i?.05:.07),.032+kick(x));
+ const base=[[.3-Math.max(0,ld)*.06+Math.max(0,-ld)*.37,0],[-.56-Math.max(0,ld)*.12+Math.max(0,-ld)*.26,0]].map(([x,y],i)=>{
+  if(on)return T(x,y+sl*(i?.05:.07),PLY+kick(x));
   if(m==='bail'){const q=Math.min(1,g.bailT/.5);return[g.x+x,g.y-.95*q*M,lerp(z+.3,surf(g.x)+.02,q)+Math.sin(q*Math.PI)*.4]}
   const d=t?.side||1,lead=t&&(d>0?i===0:i===1);
   /* flick: the foot slides up the grip to the edge of the nose and leaves right next to the board */
-  if(!t||(t.wait&&!lead))return T(x,0,.034+kick(x));
-  if(t.wait)return T(x+.3*d*u*4*.8,clamp(S.px*.5,-.2,.2),.034+kick(x+.24*d));
+  if(!t||(t.wait&&!lead))return T(x,0,PLY+.005+kick(x));
+  if(t.wait)return T(x+.3*d*u*4*.8,clamp(S.px*.5,-.2,.2),PLY+.005+kick(x+.24*d));
   const clear=spin?(t.big?.48:t.fl?.3:.13):.07;return[g.x+x+(lead?.24*d*k:0),g.y+(lead?t.fl*.24:t.sc*.16)*k,z+lift+.05+clear*Math.min(1,k*1.5)]});
- const fy=slide?g.yaw*.35:0;for(const i of land?[1,0]:[0,1])shoe(base[i],fy+(i?0:sl*.25)+M*((i?-.12:.2)-Math.PI/2),cream)}
+ const fy=slide?g.yaw*.35:0;for(const i of land?[1,0]:[0,1])shoe(base[i],fy+(i?0:sl*.25)+M*((i?-.1:.3)-Math.PI/2),cream)}
 const SOLE=[[-.2,-.085],[-.06,-.075],[.1,-.1],[.24,-.085],[.31,0],[.24,.085],[.1,.1],[-.06,.075],[-.2,.085],[-.24,0]];
-function shoe(p,a,cream){const c=Math.cos(a),s=Math.sin(a),q=(u,w,h)=>[p[0]+u*c-w*s,p[1]+u*s+w*c,p[2]+h],ring=(k,h)=>SOLE.map(([u,w])=>q(u*k,w*k,h)),su='#8a5a34';
+function shoe(p,a,cream){const c=Math.cos(a),s=Math.sin(a),K=12*IN/.605,q=(u,w,h)=>{u=(u-.035)*K;w*=K;return[p[0]+u*c-w*s,p[1]+u*s+w*c,p[2]+h*K]},ring=(k,h)=>SOLE.map(([u,w])=>q(u*k,w*k,h)),su='#8a5a34';
  const hull=(A,B,fill)=>A.map((_,i)=>{const j=(i+1)%A.length;return[A[i],A[j],B[j],B[i]]}).forEach(f=>poly(f,fill,fill,1));
  const s0=ring(1.1,0),s1=ring(1.1,.05),s2=ring(.92,.14),an=[[-.19,-.07],[-.04,-.07],[-.04,.07],[-.19,.07]],a1=an.map(([u,w])=>q(u,w,.14)),a2=an.map(([u,w])=>q(u-.01,w*1.05,.3));
  hull(s0,s1,cream);poly(s1,cream);hull(s1,s2,mix(su,-.18));poly(s2,su);
