@@ -25,6 +25,7 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Tap the tail while spinning the phone flat, right / left | Pop shuvit / FS shuvit |
 | Tap and spin, plus a slide left or right | Varial kickflip, hardflip, varial heelflip, inward heelflip |
 | Spin further | 360 tricks |
+| Tap and spin far, then slide left about a tenth of a second later | 360 flip |
 | Tip forward, then flick back | Nollie |
 | Hold a tilt on an obstacle | Grind or slide, depending on the pose |
 | Hold a tilt while rolling | Manual |
