@@ -11,6 +11,7 @@ import { slideDetector } from './input/slide';
 import { requestMotion } from './platform/motion-access';
 import { enterFullscreen, keepAwake } from './platform/screen';
 import { saveProgress } from './platform/storage';
+import { reloadIfStale, watchForUpdates } from './platform/updates';
 import { $$, show } from './ui/dom';
 import { initMenu, menu, showNotice, updateMenu } from './ui/menu';
 import { banner, hud, results, setCountdown, setRing, showCountdown, showPause, showResults } from './ui/overlays';
@@ -38,6 +39,7 @@ function toMenu() {
   startRun();
   say('');
   updateMenu();
+  reloadIfStale();
 }
 
 async function play() {
@@ -103,6 +105,8 @@ export function initFlow() {
   initMenu(play);
   for (const b of $$('.tomenu')) b.onclick = toMenu;
   on('finish', finish);
+  /* never in the middle of a ride */
+  watchForUpdates(() => app.mode === 'menu');
   addEventListener('pointerdown', unlockAudio);
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {

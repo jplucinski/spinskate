@@ -50,6 +50,7 @@ export function initMenu(onPlay: () => Promise<void>) {
     show(menu, false);
     show(howTo, true);
   };
+  $('#version').textContent = `Version ${__VERSION__} (${__COMMIT__})`;
   $('#back').onclick = () => {
     show(howTo, false);
     show(menu, true);

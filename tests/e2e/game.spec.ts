@@ -1,4 +1,8 @@
+import { execSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
+import game from '../../package.json' with { type: 'json' };
+
+const commit = execSync('git rev-parse --short=7 HEAD').toString().trim();
 
 type Hold = 'upright' | 'flat';
 
@@ -101,4 +105,28 @@ test('nothing in the interface moves for people who asked for less motion', asyn
   await page.goto('./');
   await page.getByRole('button', { name: 'How to play' }).click();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test('shows its version', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.locator('#version')).toHaveText(`Version ${game.version} (${commit})`);
+  await expect(page.locator('#version')).toBeInViewport({ ratio: 1 });
+});
+
+test('a new version waits for the end of the ride', async ({ page }) => {
+  await givePhone(page);
+  await page.goto('./');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  /* from the second visit on, the worker serves the page */
+  await page.reload();
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByText('Ready')).toBeVisible();
+  let loads = 0;
+  page.on('load', () => loads++);
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+  await page.waitForTimeout(500);
+  expect(loads).toBe(0);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect.poll(() => loads).toBe(1);
 });

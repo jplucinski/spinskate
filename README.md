@@ -90,3 +90,9 @@ Where to change things: spots and colours in `src/game/spots.ts`, gesture sensit
 ### Deployment
 
 `.github/workflows/ci.yml` checks every push and deploys `main` to GitHub Pages. This needs one setting in the repository: Settings, Pages, Source: GitHub Actions.
+
+### Versions
+
+The number in `package.json` is the version of the game. Raise it with a change players will notice: `pnpm version patch`, `minor` or `major`. The build puts it, with the commit, on the How to play screen and in the names of the script files.
+
+File names also carry a hash of their contents, so a browser never mixes old and new files. An installed game fetches a new version in the background and switches to it in the menu, never during a ride.

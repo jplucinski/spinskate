@@ -88,8 +88,12 @@
   justify-content: space-between;
   overflow: auto;
 }
-#how button {
-  align-self: flex-start;
+#how .foot {
+  align-items: center;
+  justify-content: space-between;
+}
+#version {
+  font-size: 13px;
 }
 .landscape #menu {
   background: linear-gradient(90deg, var(--bg) 78%, transparent);

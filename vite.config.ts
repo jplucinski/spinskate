@@ -1,11 +1,26 @@
+import { execSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import game from './package.json' with { type: 'json' };
+
+function currentCommit() {
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim();
+  } catch {
+    return 'local';
+  }
+}
+
+const define = { __VERSION__: JSON.stringify(game.version), __COMMIT__: JSON.stringify(currentCommit()) };
 
 /** `vite build` = the website; `vite build --mode single` = everything in one HTML file, for places that take only one. */
 export default defineConfig(({ mode }) => {
   if (mode === 'single')
     return {
+      define,
       base: './',
       publicDir: false,
       build: { outDir: 'dist-single' },
@@ -18,6 +33,17 @@ export default defineConfig(({ mode }) => {
       ],
     };
   return {
+    define,
+    /* the version is for people, the hash makes browsers fetch a changed file */
+    build: {
+      rolldownOptions: {
+        output: {
+          entryFileNames: `assets/[name]-${game.version}-[hash].js`,
+          chunkFileNames: `assets/[name]-${game.version}-[hash].js`,
+          assetFileNames: 'assets/[name]-[hash][extname]',
+        },
+      },
+    },
     /* relative, so the same build works at a domain root and under /spinskate/ on GitHub Pages */
     base: './',
     plugins: [
