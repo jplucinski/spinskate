@@ -1,41 +1,45 @@
-# spinskate
+# Spinskate
 
-**Na płasko**: przeglądarkowa gra o deskorolce na smartfon. Telefon jest deską, a steruje się wyłącznie akcelerometrem, bez dotykania ekranu.
+A browser skateboarding game for phones. The phone is the board: you play by moving it, without touching the screen.
 
-Cała gra to jeden plik, `index.html`, bez zależności i bez budowania. Z sieci wczytuje tylko font Archivo.
+The whole game is one file, `index.html`, with no dependencies and no build step. The only thing it loads is the Archivo font.
 
-## Uruchomienie
+## Running it
 
-Otwórz stronę na telefonie w Safari lub Chrome. Czujnik ruchu działa tylko przez HTTPS, np. z GitHub Pages. Safari na iPhonie wymaga jednego stuknięcia, żeby zezwolić na czujnik.
+Open the page on a phone in Safari or Chrome. Motion sensors only work over HTTPS, for example on GitHub Pages. Safari on iPhone needs one tap to allow the sensor.
 
-1. Trzymaj telefon pionowo lub poziomo, żeby wybrać układ.
-2. Połóż go na płasko i nie ruszaj. Gra ruszy sama.
+1. Hold the phone upright or sideways to pick the layout.
+2. Lay it flat and keep it still. The run starts by itself.
 
-Najlepiej włączyć w telefonie blokadę obracania ekranu.
+It helps to turn on rotation lock on the phone.
 
-## Sterowanie
+## Controls
 
-| Ruch telefonu | Efekt |
+| Phone movement | Result |
 |---|---|
-| Przechył do tyłu, potem szybki flick do przodu | Ollie |
-| To samo, a przy flicku przesunięcie w lewo / w prawo | Kickflip / heelflip |
-| Przesunięcie w lewo / w prawo na tailu, potem flick prosto | Pop shuvit / FS shuvit |
-| Przesunięcie na tailu i przy flicku | Varial kickflip, hardflip, varial heelflip, inward heelflip |
-| Jak wyżej, z mocnym przesunięciem na tailu | Triki 360 |
-| Przechył do przodu, potem flick do tyłu | Nollie |
-| Przytrzymany przechył na przeszkodzie | Grind lub slide, zależnie od pozycji |
-| Przytrzymany przechył podczas jazdy | Manual |
-| Przesunięcie w bok podczas jazdy | Skręt |
-| Powrót na płasko | Lądowanie |
-| Telefon pionowo | Pauza |
-| Potrząśnięcie w menu lub pauzie | Przełączenie między flatem a streetem |
+| Tip back onto the tail, then flick forward | Ollie |
+| The same, sliding the phone left / right with the flick | Kickflip / heelflip |
+| Tap the tail while spinning the phone flat, right / left | Pop shuvit / FS shuvit |
+| Tap and spin, plus a slide left or right | Varial kickflip, hardflip, varial heelflip, inward heelflip |
+| Spin further | 360 tricks |
+| Tip forward, then flick back | Nollie |
+| Hold a tilt on an obstacle | Grind or slide, depending on the pose |
+| Hold a tilt while rolling | Manual |
+| Slide sideways while rolling | Steer |
+| Back to flat | Land |
+| Quick down-up, or a knock on the phone | Stomp the landing, required off stairs |
+| Phone upright | Pause |
+| Shake in the menu or on pause | Switch between flat and street |
 
-## Spoty
+The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
-Flat z trenerem trików, potem LA, Philly i SF. Dwa spoty w SF to zjazdy ulicami.
+## Spots
 
-## Ograniczenia
+Flat with a trick trainer, then LA, Philly and SF with stairs, gaps, ledges and rails. Two of the SF spots are downhill streets.
 
-- Safari na iPhonie nie udostępnia stronom wibracji. Zastępuje je niski dźwięk z głośnika.
-- Progi gestów są dobrane na symulowanym czujniku. Są zebrane w stałej `TH` w `index.html`.
-- Adres z `#test` udostępnia w konsoli obiekt `T` do testów.
+## Limits
+
+- Safari on iPhone does not let web pages vibrate the phone. A low speaker thump stands in for it.
+- Shuvits use the phone's orientation sensor. Without it, slide the phone sideways on the tail instead.
+- Gesture thresholds were tuned on a simulated sensor. They are the `TH` and `TW` constants in `index.html`.
+- Adding `#test` to the address exposes a `T` object in the console for testing.
