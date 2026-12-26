@@ -9,6 +9,7 @@ import { aimCamera, camera } from './camera';
 import { canvas, ctx } from './canvas';
 import { drawGauge } from './gauge';
 import { drawLot, LOT } from './houses';
+import { drawSky, finish, look, tint } from './look';
 import { drawCableCar, drawObstacle, HALF_ROAD } from './obstacles';
 import { drawProfile } from './profile';
 import { fixedRandom } from './random';
@@ -27,8 +28,9 @@ export function drawScene() {
   if (app.mode === 'end' && !g.training) return drawProfile();
 
   placeCamera();
-  drawSun();
+  if (!look.name) drawSun();
   const horizon = horizonLine();
+  drawSky(width, height, horizon);
   drawBackdrop(palette, city, horizon, g.cameraX);
   drawGround(horizon);
 
@@ -48,9 +50,12 @@ export function drawScene() {
 
   drawTrail();
   drawWave();
+  look.raw = true;
   drawGauge();
   drawSkateboard();
+  look.raw = false;
   for (const o of passed) drawObstacle(o, palette, city);
+  finish(width, height);
 }
 
 function placeCamera() {
@@ -103,8 +108,12 @@ function drawGround(horizon: number) {
   const { width, height } = viewport;
   const { spot, heights } = app.run;
   const bay = heights ? spot.palette.bay : undefined;
-  ctx.fillStyle = bay ?? spot.palette.walk;
-  ctx.fillRect(0, horizon, width, Math.max(0, height - horizon));
+  const [flat, over] = tint(bay ?? spot.palette.walk, 30);
+  for (const fill of [flat, over]) {
+    if (!fill) continue;
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, horizon, width, Math.max(0, height - horizon));
+  }
   if (!bay) return;
   ctx.fillStyle = mix(bay, 0.25);
   for (let k = 0; k < 7; k++)

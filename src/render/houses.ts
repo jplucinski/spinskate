@@ -4,6 +4,7 @@ import { viewport } from '../core/viewport';
 import type { City, Palette } from '../game/spots';
 import { app, hillAt, pavement } from '../game/state';
 import { camera, toView } from './camera';
+import { look } from './look';
 import { spotRandom } from './random';
 import { box, circle, line, polygon, polyline } from './shapes';
 
@@ -70,7 +71,7 @@ const builders: Record<City, (lot: Lot) => void> = {
 
 /** A house and a tree in the city's style. */
 export function drawLot(index: number, side: 1 | -1, palette: Palette, city?: City) {
-  (city ? builders[city] : trainingYard)(createLot(index, side, palette));
+  (look.name ? industrial : city ? builders[city] : trainingYard)(createLot(index, side, palette));
 }
 
 /** Low stucco houses with tiled roofs, and palms. */
@@ -277,4 +278,92 @@ function trainingYard(lot: Lot) {
   line([tx, lot.treeY, tz], [tx, lot.treeY, tz + 1.2], mix(palette.wallB, -0.25), landscape ? 4 : 3);
   lot.leaf(tx, tz + 0.7, 0.62, H, palette.wallB, -0.25);
   lot.leaf(tx, tz + 0.7, 0.45, H * 0.72, mix(palette.wallA, 0.18), 0.35);
+}
+
+/** Raw street: roller doors, warehouses, chain-link, poles and wires. */
+function industrial(lot: Lot) {
+  const { index: i, side, palette, start: A, wallY: y, random, pane } = lot;
+  const base = A + 0.02;
+  const end = A + LOT - 0.02;
+  const z = pavement(base);
+  const level = app.run.heights ? hillAt(base) : null;
+  const wall = [palette.wallB, mix(palette.wallA, -0.15), mix(palette.wallB, -0.25), palette.wallA][
+    (i * 3 + (side > 0 ? 0 : 2) + 400) % 4
+  ];
+  const dark = mix(wall, -0.45);
+  const down = app.run.heights ? -3 : pavement(end);
+
+  if (random(5) > 0.3) {
+    camera.level = level;
+    const h = 2.8 + random(1) * 3.4;
+    lot.block(base, end, 0, 6, down, z + h, wall);
+    lot.block(base, end, -0.08, 0.15, z + h - 0.18, z + h + 0.12, mix(wall, -0.3));
+    /* roller door */
+    pane(A + 0.6, A + 3.3, z, z + 2, dark, 0.01);
+    for (let k = 0.22; k < 1.95; k += 0.22) {
+      const p = y - side * 0.03;
+      line([A + 0.6, p, z + k], [A + 3.3, p, z + k], mix(wall, -0.65), 1);
+    }
+    pane(A + 4.3, A + 5.1, z, z + 1.75, mix(wall, -0.6), 0.01);
+    for (let u = 0.5; u < 6.2; u += 0.95)
+      if (h > 3.6) pane(A + u, A + u + 0.65, z + 2.6, z + 3.15, random(u) > 0.3 ? dark : mix(wall, 0.35), 0.01);
+    /* a tag on the shutter */
+    if (random(6) > 0.45) {
+      const p = y - side * 0.05;
+      polyline(
+        Array.from(
+          { length: 22 },
+          (_, k): Vec3 => [A + 0.9 + k * 0.095, p, z + 0.95 + 0.38 * Math.sin(k * 1.7 + i) * Math.cos(k * 0.6)],
+        ),
+        i % 3 ? palette.mark : CREAM,
+        2,
+      );
+    }
+    camera.level = null;
+  } else {
+    /* yard behind a fence */
+    for (let u = 0; u <= LOT; u += 1.75)
+      line([A + u, y, pavement(A + u)], [A + u, y, pavement(A + u) + 2.2], palette.ink, 1.5);
+    for (let u = -2; u < LOT; u += 0.45) {
+      const from = Math.max(0, -u);
+      const to = Math.min(2.1, LOT - u);
+      const g = pavement(A + 0.1);
+      if (to <= from) continue;
+      line([A + u + from, y, g + from], [A + u + to, y, g + to], mix(palette.wallB, -0.3), 0.6);
+      line([A + u + from, y, g + 2.1 - from], [A + u + to, y, g + 2.1 - to], mix(palette.wallB, -0.3), 0.6);
+    }
+    line([A, y, pavement(A) + 2.15], [end, y, pavement(end) + 2.15], palette.ink, 1.5);
+  }
+
+  /* poles and wires */
+  if (i % 2 === 0) {
+    const ty = side * 3.9;
+    const H = 5.6;
+    const foot = pavement(A);
+    const next = pavement(A + LOT * 2);
+    lot.block(
+      A - 0.07,
+      A + 0.07,
+      Math.abs(ty) - Math.abs(y) - 0.07,
+      Math.abs(ty) - Math.abs(y) + 0.07,
+      foot,
+      foot + H,
+      '#3a332c',
+    );
+    for (const [up, w] of [
+      [5.3, 0.75],
+      [4.7, 0.5],
+    ]) {
+      line([A, ty - w, foot + up], [A, ty + w, foot + up], '#3a332c', 3);
+      for (const e of [-w, w])
+        polyline(
+          Array.from({ length: 9 }, (_, k): Vec3 => {
+            const t = k / 8;
+            return [A + t * LOT * 2, ty + e, foot + up + (next - foot) * t - 1.6 * t * (1 - t)];
+          }),
+          '#3a332c',
+          1,
+        );
+    }
+  }
 }

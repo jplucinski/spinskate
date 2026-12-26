@@ -3,6 +3,7 @@ import { lerp, TAU } from '../core/math';
 import type { Vec3 } from '../core/vector';
 import { eyeFrom, toScreen, toView } from './camera';
 import { ctx } from './canvas';
+import { look, tint } from './look';
 
 /** Nothing closer to the camera than this is drawn. */
 const NEAR = 0.4;
@@ -36,12 +37,24 @@ function draw(points: Vec3[], fill: string | null, stroke: Stroke | null, open: 
     else ctx.moveTo(x, y);
   });
   if (!open) ctx.closePath();
+  const depth = visible.reduce((s, v) => s + v[2], 0) / visible.length;
   if (fill) {
-    ctx.fillStyle = fill;
+    const [flat, over] = tint(fill, depth);
+    ctx.fillStyle = flat;
     ctx.fill();
+    if (over) {
+      ctx.fillStyle = over;
+      ctx.fill();
+    }
+    if (look.name === 'sect' && !look.raw && depth < 26 && !fill.startsWith('rgba')) {
+      ctx.strokeStyle = 'rgba(31,27,24,.55)';
+      ctx.lineWidth = Math.min(1.1, 9 / depth);
+      ctx.stroke();
+      return;
+    }
   }
   if (stroke) {
-    ctx.strokeStyle = stroke.color;
+    ctx.strokeStyle = tint(stroke.color, depth)[0];
     ctx.lineWidth = stroke.width;
     ctx.stroke();
   }
