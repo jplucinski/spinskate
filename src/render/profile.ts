@@ -4,6 +4,7 @@ import { viewport } from '../core/viewport';
 import { isSolid } from '../game/course';
 import { app, hillAt, pavement } from '../game/state';
 import { ctx } from './canvas';
+import { inked } from './ink';
 
 const MARGIN = 22;
 
@@ -23,7 +24,7 @@ export function drawProfile() {
   const screenY = (x: number, z: number) => base - z * scaleZ - hillAt(x) * hillScale;
   const end = screenY(g.length, lowest);
 
-  ctx.fillStyle = palette.walk;
+  ctx.fillStyle = inked(palette.walk);
   ctx.beginPath();
   ctx.moveTo(0, screenY(0, 0));
   for (let q = 0; q <= g.length; q += 0.25) ctx.lineTo(screenX(q), screenY(q, pavement(q)));
@@ -46,18 +47,18 @@ export function drawProfile() {
       ctx.lineTo(a, za + h);
       ctx.fill();
     };
-    if (o.kind === 'gap') slab(12, palette.wallB);
-    else if (isSolid(o)) slab(-o.height * scaleZ, palette.obstacle);
+    if (o.kind === 'gap') slab(12, inked(palette.wallB));
+    else if (isSolid(o)) slab(-o.height * scaleZ, inked(palette.wallB));
     ctx.beginPath();
     ctx.arc((a + b) / 2, g.heights ? zb + 24 : end + 26, 5, 0, TAU);
-    ctx.fillStyle = o.done ? palette.mark : mix(palette.walk, -0.15);
+    ctx.fillStyle = o.done ? inked(palette.mark) : inked(mix(palette.walk, -0.3));
     ctx.fill();
   }
 
   /* the ride draws itself in 1.6 s */
   const drawn = g.x * Math.min(1, (app.time - g.endedAt) / 1.6);
   let penDown = false;
-  ctx.strokeStyle = palette.mark;
+  ctx.strokeStyle = inked(palette.mark);
   ctx.lineWidth = 4;
   ctx.beginPath();
   for (const p of g.path) {

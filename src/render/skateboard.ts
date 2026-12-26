@@ -3,7 +3,8 @@ import { TAU } from '../core/math';
 import { cross, dot, mean, normalize, sub, type Vec3 } from '../core/vector';
 import { app, obstacleAt, pavement } from '../game/state';
 import { eyeFrom } from './camera';
-import { circle, polygon, sealed } from './shapes';
+import { pen } from './ink';
+import { circle, polygon, polyline, sealed } from './shapes';
 import { drawShoes } from './shoes';
 import { type BoardPose, boardPose } from './skateboard-pose';
 import {
@@ -21,7 +22,7 @@ import {
 } from './skateboard-size';
 
 const GRIP = '#23211e';
-const GRAPHIC = '#6f7d45';
+const GRAPHIC = '#4a4a46';
 const ALLOY = '#aeb2b1';
 
 export function drawSkateboard() {
@@ -30,6 +31,8 @@ export function drawSkateboard() {
   drawRibbon(pose);
   drawShadow(pose);
 
+  /* too many small faces for a line around each */
+  pen.outline = false;
   const eye = eyeFrom(g.x);
   const centre = pose.place(0, 0, 0);
   const up = sub(pose.place(0, 0, 1), centre);
@@ -43,6 +46,7 @@ export function drawSkateboard() {
     chassis.draw();
   }
   drawShoes(pose);
+  pen.outline = true;
 }
 
 /** The path of the nose and tail in a 360 flip. */
@@ -186,7 +190,7 @@ function drawDeck({ place, squash }: BoardPose, fromAbove: boolean) {
   const layer = (h: number) =>
     DECK.map(([x, y]) => place(x, y, kick(x) + sag(x, squash) + h + Math.max(0, Math.abs(y) - 0.08) * 0.09));
   const layers = [-PLY, -PLY / 3, PLY / 3, PLY].map(layer);
-  const veneers = [WOOD, '#a8492c', mix(WOOD, 0.18)];
+  const veneers = [WOOD, app.run.spot.palette.mark, mix(WOOD, 0.18)];
   const face = fromAbove ? layers[3] : layers[0];
   sealed(fromAbove ? layers[0] : layers[3], WOOD, 1);
   for (let k = 0; k < 3; k++) {
@@ -219,6 +223,7 @@ function drawDeck({ place, squash }: BoardPose, fromAbove: boolean) {
     );
 
   polygon(face, color);
+  polyline([...face, face[0]], '#000000', 1.2);
   section(FLAT_HALF - 0.001, 2, mix(color, fromAbove ? 0.045 : 0.12));
   section(-2, -FLAT_HALF + 0.001, mix(color, fromAbove ? 0.045 : -0.12));
   if (fromAbove) {
@@ -241,8 +246,8 @@ function drawDeck({ place, squash }: BoardPose, fromAbove: boolean) {
         for (const y of [-0.81 * INCH, 0.81 * INCH]) spot(TRUCK_X * end + u, y, 0.012, 6, '#a9aaa6', surface + 0.002);
     return;
   }
-  spot(0, 0, 0.19, 20, '#e3a13f');
-  spot(0, 0, 0.12, 20, '#b9441f');
+  spot(0, 0, 0.19, 20, CREAM);
+  spot(0, 0, 0.12, 20, app.run.spot.palette.mark);
   for (const d of [-1, 1])
     paint(
       [

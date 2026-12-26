@@ -1,4 +1,4 @@
-import { CREAM, isDark, mix } from '../core/color';
+import { CREAM, mix } from '../core/color';
 import { clamp, TAU } from '../core/math';
 import { dot, normalize, type Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
@@ -9,6 +9,7 @@ import { aimCamera, camera } from './camera';
 import { canvas, ctx } from './canvas';
 import { drawGauge } from './gauge';
 import { drawLot, LOT } from './houses';
+import { drawGrain, inked, pen } from './ink';
 import { drawCableCar, drawObstacle, HALF_ROAD } from './obstacles';
 import { drawProfile } from './profile';
 import { fixedRandom } from './random';
@@ -24,10 +25,13 @@ export function drawScene() {
   ctx.lineJoin = ctx.lineCap = 'round';
   ctx.fillStyle = palette.sky;
   ctx.fillRect(0, 0, width, height);
-  if (app.mode === 'end' && !g.training) return drawProfile();
+  if (app.mode === 'end' && !g.training) {
+    drawProfile();
+    return drawGrain(width, height);
+  }
 
   placeCamera();
-  drawSun();
+  drawOrbits();
   const horizon = horizonLine();
   drawBackdrop(palette, city, horizon, g.cameraX);
   drawGround(horizon);
@@ -46,11 +50,14 @@ export function drawScene() {
   drawFinishLine();
   if (!g.heights) for (const o of [...g.obstacles].reverse()) if (o.end >= from && o.x <= to) obstacle(o);
 
+  pen.plain = true;
   drawTrail();
   drawWave();
   drawGauge();
+  pen.plain = false;
   drawSkateboard();
   for (const o of passed) drawObstacle(o, palette, city);
+  drawGrain(width, height);
 }
 
 function placeCamera() {
@@ -77,21 +84,36 @@ function placeCamera() {
   camera.centerY += height * 0.022 * g.punch * Math.cos(app.time * 70);
 }
 
-function drawSun() {
+/** In place of the sun: a small diagram of a planet and its moons. */
+function drawOrbits() {
   const { width, height, landscape } = viewport;
-  const { palette } = app.run.spot;
-  const radius = Math.min(width, height) * 0.2;
-  const rings: [number, string][] = [
-    [1, mix(palette.sky, isDark(palette) ? 0.08 : 0.14)],
-    [0.72, mix(palette.sun, 0.25)],
-    [0.46, palette.sun],
-  ];
-  for (const [size, color] of rings) {
-    ctx.fillStyle = color;
+  const radius = Math.min(width, height) * 0.19;
+  const x = width * (landscape ? 0.68 : 0.32);
+  const y = height * (landscape ? 0.2 : 0.25);
+  const { ink } = app.run.spot.palette;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.35);
+  ctx.strokeStyle = ctx.fillStyle = ink;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = 1;
+  const dot = (u: number, v: number, size: number) => {
     ctx.beginPath();
-    ctx.arc(width * (landscape ? 0.68 : 0.3), height * (landscape ? 0.2 : 0.25), radius * size, 0, TAU);
+    ctx.arc(u * radius, v * radius, size * radius, 0, TAU);
     ctx.fill();
+  };
+  dot(0, 0, 0.17);
+  for (const [size, angle, moon] of [
+    [0.5, 2.5, 0.035],
+    [0.85, 0.4, 0.06],
+    [1.3, 3.6, 0.04],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, size * radius, size * radius * 0.36, 0, 0, TAU);
+    ctx.stroke();
+    dot(size * Math.cos(angle), size * 0.36 * Math.sin(angle), moon);
   }
+  ctx.restore();
 }
 
 function horizonLine() {
@@ -103,10 +125,10 @@ function drawGround(horizon: number) {
   const { width, height } = viewport;
   const { spot, heights } = app.run;
   const bay = heights ? spot.palette.bay : undefined;
-  ctx.fillStyle = bay ?? spot.palette.walk;
+  ctx.fillStyle = inked(bay ?? spot.palette.walk, bay ? 50 : 0);
   ctx.fillRect(0, horizon, width, Math.max(0, height - horizon));
   if (!bay) return;
-  ctx.fillStyle = mix(bay, 0.25);
+  ctx.fillStyle = inked(mix(bay, 0.5), 30);
   for (let k = 0; k < 7; k++)
     ctx.fillRect(width * fixedRandom(k) * 0.9, horizon + 8 + k * 9, 30 + fixedRandom(k + 9) * 60, 2);
 }

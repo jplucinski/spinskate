@@ -4,11 +4,11 @@ import type { Vec2, Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
 import { app, pavement } from '../game/state';
 import { sensor } from '../input/sensor';
-import { line, polygon, sealed } from './shapes';
+import { line, polygon, polyline, sealed } from './shapes';
 import type { BoardPose } from './skateboard-pose';
 import { INCH, kick, PLY, SIZE, sag } from './skateboard-size';
 
-const SUEDE = '#8a5a34';
+const SUEDE = '#5b5650';
 const SOLE: Vec2[] = [
   [-0.2, -0.085],
   [-0.06, -0.075],
@@ -114,8 +114,10 @@ function drawShoe(at: Vec3, angle: number, squash: number) {
   const cuff = ANKLE.map(([u, w]) => place(u - 0.01, w * 1.05, 0.3));
   wall(sole(1.1, 0), rubber, CREAM);
   polygon(rubber, CREAM);
+  polyline([...rubber, rubber[0]], '#000000', 1);
   wall(rubber, upper, mix(SUEDE, -0.18));
   polygon(upper, SUEDE);
+  polyline([...upper, upper[0]], '#000000', 1);
   /* laces */
   for (const u of [0.03, 0.09, 0.15]) line(place(u, -0.05, 0.145), place(u, 0.05, 0.145), CREAM, 2);
   wall(

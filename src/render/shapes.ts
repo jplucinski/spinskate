@@ -1,8 +1,10 @@
 import { mix } from '../core/color';
 import { lerp, TAU } from '../core/math';
 import type { Vec3 } from '../core/vector';
+import { app } from '../game/state';
 import { eyeFrom, toScreen, toView } from './camera';
 import { ctx } from './canvas';
+import { inked, outline, pen } from './ink';
 
 /** Nothing closer to the camera than this is drawn. */
 const NEAR = 0.4;
@@ -36,15 +38,18 @@ function draw(points: Vec3[], fill: string | null, stroke: Stroke | null, open: 
     else ctx.moveTo(x, y);
   });
   if (!open) ctx.closePath();
+  let depth = 0;
+  for (const v of visible) depth += v[2] / visible.length;
   if (fill) {
-    ctx.fillStyle = fill;
+    ctx.fillStyle = inked(fill, depth);
     ctx.fill();
   }
   if (stroke) {
-    ctx.strokeStyle = stroke.color;
+    ctx.strokeStyle = inked(stroke.color, depth);
     ctx.lineWidth = stroke.width;
     ctx.stroke();
   }
+  if (fill) outline(depth);
 }
 
 export const polygon = (points: Vec3[], fill: string) => draw(points, fill, null, false);
@@ -76,6 +81,8 @@ export const disc = (x: number, y: number, z: number, radius: number, color: str
 
 /** Solid without outlines: light top, side, darker front. Only the faces turned to the camera. */
 export function box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color: string) {
+  /* the part to land on stands out from the street */
+  const top = pen.heavy && color !== app.run.spot.palette.mark ? 0.85 : 0.2;
   const eye = eyeFrom((x0 + x1) / 2);
   const side = (y: number): Vec3[] => [
     [x0, y, z0],
@@ -93,5 +100,5 @@ export function box(x0: number, x1: number, y0: number, y1: number, z0: number, 
   if (eye[1] < y0) sealed(side(y0), color, 0.7);
   if (eye[0] < x0) sealed(front(x0), mix(color, -0.2), 0.7);
   if (eye[0] > x1) sealed(front(x1), mix(color, -0.2), 0.7);
-  if (eye[2] > z1) sealed(floor(x0, x1, y0, y1, z1), mix(color, 0.2), 0.7);
+  if (eye[2] > z1) sealed(floor(x0, x1, y0, y1, z1), mix(color, top), 0.7);
 }

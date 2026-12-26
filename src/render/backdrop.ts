@@ -3,9 +3,11 @@ import { lerp, TAU } from '../core/math';
 import { viewport } from '../core/viewport';
 import type { City, Palette } from '../game/spots';
 import { ctx } from './canvas';
+import { inked } from './ink';
 import { fixedRandom } from './random';
 
-const BRIDGE = '#b3472d';
+/** everything here is this far away, metres */
+const FAR = 45;
 
 /** The skyline, drawn flat on the horizon at screen height `horizon`. `x` is the camera's place on the line. */
 export function drawBackdrop(palette: Palette, city: City | undefined, horizon: number, x: number) {
@@ -14,7 +16,7 @@ export function drawBackdrop(palette: Palette, city: City | undefined, horizon: 
   const middle = width * (landscape ? 0.5 : 0.62);
 
   const shape = (color: string, ...points: [x: number, up: number][]) => {
-    ctx.fillStyle = color;
+    ctx.fillStyle = inked(color, FAR);
     ctx.beginPath();
     points.forEach(([a, up], i) => {
       if (i) ctx.lineTo(a, horizon - up * unit);
@@ -23,7 +25,7 @@ export function drawBackdrop(palette: Palette, city: City | undefined, horizon: 
     ctx.fill();
   };
   const hills = (color: string, size: number, frequency: number, offset: number) => {
-    ctx.fillStyle = color;
+    ctx.fillStyle = inked(color, FAR);
     ctx.beginPath();
     ctx.moveTo(0, horizon + 2);
     for (let q = 0; q <= width + 8; q += 8) {
@@ -34,7 +36,7 @@ export function drawBackdrop(palette: Palette, city: City | undefined, horizon: 
     ctx.fill();
   };
   const block = (color: string, left: number, w: number, h: number, up = 0) => {
-    ctx.fillStyle = color;
+    ctx.fillStyle = inked(color, FAR);
     ctx.fillRect(left, horizon - (h + up) * unit, w, h * unit + 1);
   };
 
@@ -68,18 +70,19 @@ export function drawBackdrop(palette: Palette, city: City | undefined, horizon: 
       [middle - 0.5 * unit, 36],
     );
     block(trim, middle - 0.35 * unit, 0.7 * unit, 4, 36);
-    ctx.fillStyle = palette.sun;
+    ctx.fillStyle = inked('#ffffff', 0);
     ctx.beginPath();
     ctx.arc(middle, horizon - 22 * unit, 1.7 * unit, 0, TAU);
     ctx.fill();
   }
 
   function sanFrancisco() {
+    const BRIDGE = palette.mark;
     hills(mix(palette.walk, 0.18), 9, 0.05, 2);
     const y = (up: number) => horizon - up * unit;
     const [near, far] = [middle - 26 * unit, middle + 20 * unit];
     /* red suspension bridge: main cable, hangers, deck, towers */
-    ctx.strokeStyle = BRIDGE;
+    ctx.strokeStyle = inked(BRIDGE, FAR / 2);
     ctx.lineWidth = unit * 0.8;
     ctx.beginPath();
     ctx.moveTo(near - 34 * unit, y(7));
@@ -101,17 +104,6 @@ export function drawBackdrop(palette: Palette, city: City | undefined, horizon: 
       block(BRIDGE, tower - 2.1 * unit, 1.3 * unit, 33);
       block(BRIDGE, tower + 0.8 * unit, 1.3 * unit, 33);
       for (const up of [13, 20, 27]) block(BRIDGE, tower - 2 * unit, 4 * unit, 1.3, up);
-    }
-    /* fog */
-    ctx.fillStyle = mix(palette.sky, 0.28);
-    for (const [left, up, w] of [
-      [-10, 4.5, 60],
-      [45, 3, 70],
-      [10, 11, 34],
-    ]) {
-      ctx.beginPath();
-      ctx.ellipse(left * unit + width * 0.2, y(up), w * unit * 0.6, 2.2 * unit, 0, 0, TAU);
-      ctx.fill();
     }
   }
 

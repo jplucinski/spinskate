@@ -1,21 +1,26 @@
-import { CREAM, mix, WOOD } from '../core/color';
+import { CREAM, mix } from '../core/color';
 import { lerp } from '../core/math';
 import type { Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
 import type { Obstacle } from '../game/course';
 import { type City, type Palette, STEP_LENGTH } from '../game/spots';
 import { app, speedAt } from '../game/state';
+import { pen } from './ink';
 import { box, floor, line, polygon } from './shapes';
 
 /** Half the width of the pavement. */
 export const HALF_ROAD = 1.6;
+/** dark sides under bright tops */
+const OBSTACLE = '#5c5c5c';
 
 export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
-  const color = o.done ? palette.sun : palette.obstacle;
+  /* red = done */
+  const color = o.done ? palette.mark : OBSTACLE;
   if (o.x > app.run.x - 0.5) drawRunUp(o, palette);
+  pen.heavy = true;
   switch (o.kind) {
     case 'gap':
-      polygon(floor(o.x, o.end, -HALF_ROAD, HALF_ROAD, o.base), mix(palette.wallB, -0.45));
+      polygon(floor(o.x, o.end, -HALF_ROAD, HALF_ROAD, o.base), '#141210');
       polygon(floor(o.x, o.end, HALF_ROAD, 1.25, o.base), mix(palette.wallB, -0.25));
       break;
     case 'stairs':
@@ -32,6 +37,7 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
       drawRail(o, color);
       break;
   }
+  pen.heavy = false;
 }
 
 /** Arrows where to pop, and two lines leading to them. */
@@ -76,9 +82,9 @@ function drawStairs(o: Obstacle, palette: Palette, color: string) {
   polygon(floor(o.x - 0.16, o.x, -HALF_ROAD, HALF_ROAD, z), color);
   /* handrail */
   const y = HALF_ROAD;
-  line([o.x, y, z], [o.x, y, z + 0.75], palette.wallB, 4);
-  line([o.end, y, bottom], [o.end, y, bottom + 0.75], palette.wallB, 4);
-  line([o.x, y, z + 0.75], [o.end, y, bottom + 0.75], palette.wallB, 5);
+  line([o.x, y, z], [o.x, y, z + 0.75], palette.ink, 4);
+  line([o.end, y, bottom], [o.end, y, bottom + 0.75], palette.ink, 4);
+  line([o.x, y, z + 0.75], [o.end, y, bottom + 0.75], palette.ink, 5);
 }
 
 /** Three traffic cones side by side. */
@@ -119,18 +125,18 @@ function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
   } else if (city === 'philly') {
     /* granite with a lighter cap */
     box(o.x, o.end, -0.6, 0.6, z, top - 0.1, color);
-    box(o.x - 0.05, o.end + 0.05, -0.66, 0.66, top - 0.1, top, mix(palette.road, 0.25));
+    box(o.x - 0.05, o.end + 0.05, -0.66, 0.66, top - 0.1, top, color);
   } else if (city === 'sf') {
     /* concrete waterfront blocks */
-    box(o.x, o.end, -0.6, 0.6, z, top, mix(palette.road, -0.22));
-    for (let q = o.x; q < o.end - 0.2; q += 2.2) box(q, q + 0.09, -0.62, 0.62, z, top + 0.005, mix(palette.road, -0.4));
+    box(o.x, o.end, -0.6, 0.6, z, top, color);
+    for (let q = o.x; q < o.end - 0.2; q += 2.2) box(q, q + 0.09, -0.62, 0.62, z, top + 0.005, mix(OBSTACLE, -0.5));
   } else if (o.index % 2) {
     /* wooden bench */
     for (let i = 4; i >= 0; i--) {
       const q = lerp(o.x + 0.4, o.end - 0.7, i / 4);
       box(q, q + 0.3, -0.4, 0.4, z, top - 0.12, palette.wallB);
     }
-    box(o.x, o.end, -0.55, 0.55, top - 0.12, top, o.done ? palette.sun : WOOD);
+    box(o.x, o.end, -0.55, 0.55, top - 0.12, top, color);
   } else box(o.x, o.end, -0.55, 0.55, z, top, color);
 }
 
@@ -147,7 +153,7 @@ function drawRail(o: Obstacle, color: string) {
 /** Cable car climbing the hill on the other side of the street. */
 export function drawCableCar(x: number) {
   const length = 3.8;
-  const red = '#8f2f1f';
+  const red = app.run.spot.palette.mark;
   const y0 = 2;
   const y1 = 3.25;
   box(x, x + length, y0 + 0.1, y1 - 0.1, 0.12, 0.35, '#3a2c25');
