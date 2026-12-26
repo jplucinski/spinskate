@@ -1,7 +1,7 @@
 import { clamp, DEG } from '../core/math';
 import type { Vec2, Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
-import type { Side } from '../game/tricks';
+import type { Gesture, Side } from '../game/tricks';
 
 export const GRAVITY = 9.81;
 
@@ -27,6 +27,8 @@ export interface Press {
 
 /** After the pop: the short time in which the front foot can still flick. */
 export interface FlickWindow {
+  /** what the course wanted when the board was popped */
+  asked: Gesture | null;
   end: number;
   extended: boolean;
   scoop: number;

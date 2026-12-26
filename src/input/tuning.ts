@@ -1,6 +1,6 @@
 import { playHaptic } from '../core/events';
 import { DEG } from '../core/math';
-import { dot, dot2, type Vec3 } from '../core/vector';
+import { dot, dot2, type Vec2, type Vec3 } from '../core/vector';
 import { GAINS, levelFor, type Sense, sensitivity } from './sensitivity';
 import { boardAxes, calibrate, quickForward, sensor } from './sensor';
 import { createSlideDetector } from './slide';
@@ -64,19 +64,19 @@ function next(): TuningStep {
 }
 
 /** One sample of the sensor while calibrating. */
-export function feedTuning(accel: Vec3, dt: number, time: number) {
+export function feedTuning(accel: Vec3, moving: Vec2, dt: number, time: number) {
   const { step } = tuning;
   if (step === 'done') return;
   if (step === 'flat') {
     if (sensor.flatFor < 1) return;
     calibrate();
-    slides.reset(dot2(accel, boardAxes().left));
+    slides.reset(dot2(moving, boardAxes().left));
     enter(next());
     return;
   }
   tuning.quietFor += dt;
   /* always fed, so that it knows the current tilt when its turn comes */
-  const slide = slides.feed(dot2(accel, boardAxes().left) * MOST_SENSITIVE, dt, time);
+  const slide = slides.feed(dot2(moving, boardAxes().left) * MOST_SENSITIVE, dt, time);
   if (resting > 0) {
     resting -= dt;
     yawBase = sensor.yaw;

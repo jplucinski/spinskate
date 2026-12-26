@@ -89,7 +89,7 @@ The browser tests need Chromium once: `pnpm exec playwright install chromium`. T
 
 The rules talk to the rest through typed events in `src/core/events.ts`, so the unit tests ride whole spots without a browser.
 
-Where to change things: spots and colours in `src/game/spots.ts`, gesture thresholds in `LIMITS` in `src/input/motion.ts`, `SLIDE` in `src/input/slide.ts` and `TWIST` in `src/input/sensor.ts`, the player's levels in `src/input/sensitivity.ts` and the calibration in `src/input/tuning.ts`. Adding `#test` to the address exposes `spinskate` in the console.
+Where to change things: spots and colours in `src/game/spots.ts`, gesture thresholds in `LIMITS` in `src/input/motion.ts`, `SLIDE` in `src/input/slide.ts` and `TWIST` in `src/input/sensor.ts`, how clear a movement must be to change the trick in `src/input/intent.ts`, the player's levels in `src/input/sensitivity.ts` and the calibration in `src/input/tuning.ts`. Adding `#test` to the address exposes `spinskate` in the console.
 
 ### Deployment
 

@@ -18,9 +18,12 @@ export class PhoneSimulator {
   targetForward = 0;
   targetLeft = 0;
   upright = false;
+  /** hands do not tip the phone perfectly straight: how much it leans left for each bit it tips forward */
+  crooked = 0;
 
   private forward = 0;
   private left = 0;
+  private fused: Vec2 = [0, 0];
   private slides: Timed[] = [];
   private twists: Timed[] = [];
   private knockedAt = -9;
@@ -46,13 +49,15 @@ export class PhoneSimulator {
   }
 
   /** What the browser would report at this moment. */
-  sample(time: number): { acceleration: Vec3; alpha: number } {
-    if (this.upright) return { acceleration: this.noisy([0, 8, 5.6]), alpha: this.alpha(0) };
+  sample(time: number): { acceleration: Vec3; linear: Vec3; alpha: number } {
+    if (this.upright) return { acceleration: this.noisy([0, 8, 5.6]), linear: [0, 0, 0], alpha: this.alpha(0) };
 
     const forward = this.forward + (this.targetForward * this.strength - this.forward) * 0.28;
     const jerk = (forward - this.forward) * 6;
     this.forward = forward;
     this.left += (this.targetLeft * this.strength - this.left) * 0.28;
+
+    const left = this.left + this.forward * this.crooked;
 
     let sideways = 0;
     this.slides = this.slides.filter((s) => time - s.start < s.length);
@@ -78,12 +83,18 @@ export class PhoneSimulator {
     sideways += angular * offset;
 
     const alongBoard = -this.forward * G - jerk - rate * rate * offset;
-    const acrossBoard = -this.left * G + sideways;
+    const acrossBoard = -left * G + sideways;
     const k = (time - this.knockedAt) / 0.18;
     const knock = k > 0 && k < 1 ? 6 * this.strength * Math.sin(k * 2 * Math.PI) : 0;
-    const down = Math.sqrt(1 - this.forward ** 2 - this.left ** 2) * G + knock;
+    const down = Math.sqrt(1 - this.forward ** 2 - left ** 2) * G + knock;
     const [x, y]: Vec2 = this.landscape ? [alongBoard, acrossBoard] : [-acrossBoard, alongBoard];
-    return { acceleration: this.noisy([x, y, down]), alpha: this.alpha(yaw) };
+    const acceleration = this.noisy([x, y, down]);
+    /* the phone knows its tilt from the gyroscope, a moment late */
+    this.fused = this.fused.map((v, i) => v + ([this.forward, left][i] - v) * 0.6) as Vec2;
+    const [f, l] = this.fused.map((v) => v * G);
+    const gravity: Vec2 = this.landscape ? [-f, -l] : [l, -f];
+    const linear: Vec3 = [acceleration[0] - gravity[0], acceleration[1] - gravity[1], knock];
+    return { acceleration, linear, alpha: this.alpha(yaw) };
   }
 
   private noisy = (a: Vec3): Vec3 => [a[0] + this.noise(0.6), a[1] + this.noise(0.6), a[2] + this.noise(0.6)];

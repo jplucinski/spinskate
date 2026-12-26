@@ -23,6 +23,11 @@ export interface RideOptions {
   stomps?: boolean;
   /** how hard this player moves the phone, 1 = average */
   strength?: number;
+  /** 0 = every movement is clean; 1 = a real hand that also drifts sideways, turns a little and is never twice the same */
+  sloppiness?: number;
+  seed?: number;
+  /** whether the phone reports movement without gravity */
+  fused?: boolean;
   /** seconds */
   limit?: number;
 }
@@ -34,6 +39,9 @@ export function ridePhone({
   landscape = false,
   stomps = true,
   strength = 1,
+  sloppiness = 0,
+  seed = 1,
+  fused = true,
   limit = 90,
 }: RideOptions) {
   let time = 1;
@@ -52,10 +60,13 @@ export function ridePhone({
     }),
   ];
   const readSensors = () => {
-    const { acceleration, alpha } = phone.sample(time);
+    const { acceleration, linear, alpha } = phone.sample(time);
     onOrientation({ alpha });
     const [x, y, z] = acceleration;
-    onMotion({ accelerationIncludingGravity: { x, y, z } });
+    onMotion({
+      accelerationIncludingGravity: { x, y, z },
+      acceleration: fused ? { x: linear[0], y: linear[1], z: linear[2] } : null,
+    });
   };
 
   Object.assign(viewport, { landscape, rotation: 0 });
@@ -69,7 +80,7 @@ export function ridePhone({
   slideDetector.reset(0);
   app.mode = 'run';
 
-  const player = createPlayer(phone, stomps);
+  const player = createPlayer(phone, stomps, sloppiness, seed);
   const deadline = time + limit;
   while (!finished && time < deadline) {
     time += FRAME;
@@ -93,7 +104,26 @@ export function ridePhone({
   };
 }
 
-function createPlayer(phone: PhoneSimulator, stomps: boolean) {
+/** Adds what a hand does without meaning to. */
+function createHand(phone: PhoneSimulator, sloppiness: number, seed: number) {
+  let state = seed * 7919;
+  const random = () => {
+    state = (state * 16807) % 2147483647;
+    return state / 2147483647;
+  };
+  const either = () => (random() < 0.5 ? -1 : 1);
+  const about = (size: number) => size * (1 + (random() - 0.5) * 0.6 * sloppiness);
+  return (q: Gesture, time: number) => {
+    phone.crooked = (random() - 0.5) * 0.7 * sloppiness;
+    if (q.scoop) phone.twist(-q.scoop * about(q.deep ? 75 : 40), time + 0.03);
+    else if (sloppiness) phone.twist(either() * random() * 26 * sloppiness, time + random() * 0.08);
+    if (q.flip) phone.slide(q.flip, about(q.scoop ? 0.35 : 0.24), time + (q.scoop ? 0.2 : 0));
+    else if (sloppiness) phone.slide(either(), random() * 0.17 * sloppiness, time + random() * 0.1);
+  };
+}
+
+function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number, seed: number) {
+  const move = createHand(phone, sloppiness, seed);
   let gesture: Gesture | null = null;
   let flickedAt = -9;
   let knockedAt = -9;
@@ -107,8 +137,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean) {
   const go = (q: Gesture, time: number) => {
     gesture = q;
     flickedAt = time;
-    if (q.scoop) phone.twist(-q.scoop * (q.deep ? 75 : 40), time + 0.03);
-    if (q.flip) phone.slide(q.flip, q.scoop ? 0.35 : 0.24, time + (q.scoop ? 0.2 : 0));
+    move(q, time);
   };
 
   return (time: number) => {
@@ -130,6 +159,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean) {
     } else if (o) {
       const away = (o.x - g.x) / speedAt(g.x);
       if (g.phase === 'grind') {
+        phone.crooked = 0;
         const [forward, left] = poseFor(o.want, app.stance);
         phone.targetForward = forward * 0.4;
         phone.targetLeft = left * 0.4;

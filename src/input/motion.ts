@@ -1,22 +1,12 @@
 import { emit, playHaptic } from '../core/events';
 import { clamp, ease, lerp } from '../core/math';
-import { dot, dot2, type Vec3 } from '../core/vector';
+import { dot, dot2, type Vec2, type Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
 import { flick, pop } from '../game/rider';
-import { app, wantedTrick } from '../game/state';
-import { gestureFor, isGrind } from '../game/tricks';
+import { app } from '../game/state';
+import { askedGesture, deepLimit, flipLimit, scoopLimit } from './intent';
 import { gain } from './sensitivity';
-import {
-  boardAxes,
-  type FlickWindow,
-  GRAVITY,
-  now,
-  type Press,
-  quickForward,
-  sensor,
-  TWIST,
-  tiltFromNeutral,
-} from './sensor';
+import { boardAxes, type FlickWindow, GRAVITY, now, type Press, quickForward, sensor, tiltFromNeutral } from './sensor';
 import { SLIDE, type Slide, slideDetector } from './slide';
 import { spinOffset } from './spin';
 import { feedTuning } from './tuning';
@@ -34,6 +24,8 @@ const LIMITS = {
 };
 
 interface MotionSample {
+  /** movement alone, which the phone works out with its gyroscope; missing on phones without one */
+  acceleration?: { x: number | null; y: number | null; z: number | null } | null;
   accelerationIncludingGravity: { x: number | null; y: number | null; z: number | null } | null;
 }
 
@@ -53,10 +45,14 @@ export function onMotion(event: MotionSample) {
     app.run.stomp = app.run.airTime || 0.01;
     playHaptic('pop', 0.6);
   }
-  if (app.mode === 'tune') feedTuning(accel, dt, time);
+  /* without gravity, a phone that also leans to the side is not taken for one that slides */
+  const own = event.acceleration;
+  const moving: Vec2 =
+    own?.x != null && own.y != null ? [own.x * sensor.sign, own.y * sensor.sign] : [accel[0], accel[1]];
+  if (app.mode === 'tune') feedTuning(accel, moving, dt, time);
   if (app.demo) return;
   readTilt(dt, isQuiet(accel));
-  if (app.mode === 'run') readFeet(accel, dt, time);
+  if (app.mode === 'run') readFeet(moving, dt, time);
 }
 
 /** Which way is down, and is the phone flat, upright or upside down? Returns false when the axes had to be turned over. */
@@ -133,10 +129,10 @@ function readTilt(dt: number, quiet: boolean) {
  * Two feet. The back foot presses the tail by tilting, and spinning the phone flat is the scoop.
  * The front foot flicks forward, with or without a sideways slide.
  */
-function readFeet(accel: Vec3, dt: number, time: number) {
+function readFeet(moving: Vec2, dt: number, time: number) {
   const g = app.run;
   const axes = boardAxes();
-  const sideways = dot2(accel, axes.left);
+  const sideways = dot2(moving, axes.left);
   const steady = sensor.gyro ? spinOffset.remove(sideways, dt) : sideways;
   const slide = rejectSpin(slideDetector.feed(steady * gain('slide'), dt, time));
   const sincePop = time - sensor.lastPop;
@@ -174,9 +170,8 @@ function readFeet(accel: Vec3, dt: number, time: number) {
 function rejectSpin(slide: Slide | null) {
   if (!slide || !sensor.gyro) return slide;
   /* close calls during a spin go to the trick being asked for */
-  const want = wantedTrick();
-  const asked = want && !isGrind(want) ? gestureFor(want, app.stance) : null;
-  const strictness = !asked?.scoop ? 1 : asked.flip === slide.dir ? 0.7 : asked.flip ? 1 : 1.5;
+  const asked = askedGesture();
+  const strictness = asked?.flip === slide.dir ? (asked.scoop ? 0.7 : 0.35) : asked?.scoop && !asked.flip ? 1.5 : 1;
   const perSpin = spinOffset.evidence > 1.5 ? 0.045 : 0.07;
   const leak = (sensor.spinPeak / gain('spin')) * gain('slide') * perSpin * strictness;
   return slide.impulse < SLIDE.push + leak ? null : slide;
@@ -190,7 +185,7 @@ function trackTwist(foot: Press | FlickWindow) {
 
 /** The board is in the air: collect the slide and the spin, then make the trick. */
 function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
-  if (slide && !w.flip) {
+  if (slide && !w.flip && slide.impulse >= flipLimit(w.asked, slide.dir)) {
     w.flip = slide.dir;
     w.impulse = slide.impulse;
   }
@@ -203,13 +198,14 @@ function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
   }
   trackTwist(w);
   const twist = Math.abs(w.twist);
-  if (sensor.spinPeak > 2.5 && twist > TWIST.deep * 0.7 && twist < TWIST.deep && !w.extended) {
+  const deep = deepLimit(w.asked);
+  if (sensor.spinPeak > 2.5 && twist > deep * 0.7 && twist < deep && !w.extended) {
     w.extended = true;
     w.end += 0.08;
   }
-  if (time > w.end || (w.flip && (time > w.end - 0.12 || twist > TWIST.deep + 0.12))) {
+  if (time > w.end || (w.flip && (time > w.end - 0.12 || twist > deep + 0.12))) {
     sensor.window = null;
-    flick(w.flip, { scoop: twist > TWIST.scoop ? -Math.sign(w.twist) : 0, deep: twist > TWIST.deep }, w);
+    flick(w.flip, { scoop: twist > scoopLimit(w.asked, w.twist) ? -Math.sign(w.twist) : 0, deep: twist > deep }, w);
   }
 }
 
@@ -226,7 +222,7 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
       press.strong = press.scoop !== 0 && slide.impulse > LIMITS.strongSlide;
       press.peakSpin = slide.impulse * 13;
       playHaptic('flick');
-    } else if (side !== press.side) {
+    } else if (side !== press.side && slide.impulse >= flipLimit(askedGesture(), slide.dir)) {
       press.flip = slide.dir;
       press.impulse = slide.impulse;
     }
@@ -252,7 +248,7 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
       sensor.gyro &&
       side === press.side &&
       press.held >= 0.04 &&
-      Math.abs(press.twist) > TWIST.scoop &&
+      Math.abs(press.twist) > scoopLimit(askedGesture(), press.twist) &&
       sensor.spinPeak > 1.6
     ) {
       openWindow(press, time, LIMITS.flickWindow + 0.04, clamp((press.peakSpin ?? 0) / 5, 0, 1));
@@ -295,6 +291,7 @@ function openWindow(press: Press, time: number, length: number, quickness: numbe
     twist: press.twist,
     peakSpin: press.peakSpin,
     quickness,
+    asked: askedGesture(),
   };
   sensor.window = w;
   return w;
