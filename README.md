@@ -31,7 +31,7 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Tip forward, then flick back                                      | Nollie                                                      |
 | Hold a tilt on an obstacle                                        | Grind or slide, depending on the pose                       |
 | Hold a tilt while rolling                                         | Manual                                                      |
-| Slide sideways while rolling, or hold the phone turned             | Steer                                                       |
+| Slide sideways while rolling, or hold the phone turned            | Steer                                                       |
 | Back to flat                                                      | Land                                                        |
 | Quick down-up, or a knock on the phone                            | Stomp the landing, required off stairs                      |
 | Phone upright                                                     | Pause                                                       |
