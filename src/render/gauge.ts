@@ -9,6 +9,8 @@ import { sensor } from '../input/sensor';
 import { disc, polygon, polyline } from './shapes';
 
 const RADIUS = 1.6;
+/** the pad on the street; fits around the board */
+const PAD = 0.84;
 /** how far the dot moves for a tilt of 1 */
 const SCALE = 2.6;
 
@@ -44,9 +46,9 @@ export function drawGauge() {
   const { palette } = g.spot;
   const dark = isDark(palette);
   const z = (g.phase === 'grind' ? g.z : pavement(g.x)) + 0.012;
-  const at = (forward: number, left: number, lift = 0): Vec3 => [g.x + forward, g.y + left, z + lift];
+  const at = (forward: number, left: number, lift = 0): Vec3 => [g.x + forward * PAD, g.y + left * PAD, z + lift];
 
-  disc(g.x, g.y, z, RADIUS + 0.14, dark ? 'rgba(20,20,18,.22)' : 'rgba(43,39,34,.15)', 40);
+  disc(g.x, g.y, z, (RADIUS + 0.14) * PAD, dark ? 'rgba(20,20,18,.22)' : 'rgba(43,39,34,.15)', 40);
   const goal = currentGoal();
   if (goal) drawGoal(goal, palette.mark, at);
 

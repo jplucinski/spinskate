@@ -1,5 +1,5 @@
 import { playHaptic } from '../core/events';
-import { DEG } from '../core/math';
+import { clamp, DEG, ease } from '../core/math';
 import { dot, dot2, type Vec2, type Vec3 } from '../core/vector';
 import { GAINS, levelFor, type Sense, sensitivity } from './sensitivity';
 import { boardAxes, calibrate, quickForward, sensor } from './sensor';
@@ -22,14 +22,42 @@ export const tuning = {
   quietFor: 0,
 };
 
+/** How a phone is held: tilts are sines, slide and height in halves of a phone, yaw in radians. */
+export interface PhonePose {
+  forward: number;
+  left: number;
+  slide: number;
+  yaw: number;
+  height: number;
+}
+
 const slides = createSlideDetector();
+/** up and down, m/s², smoothed */
+let bounce = 0;
+/** follows the phone slowly, so that it is drawn straight again after a turn */
+let yawShown = 0;
 let resting = 0;
 /** the movement going on: its size so far and how long it has lasted */
 let peak = 0;
 let lasted = 0;
 let yawBase = 0;
 
+/** The player's phone right now, for the picture. */
+export function livePose(): PhonePose {
+  const { left } = boardAxes();
+  const [x, y] = sensor.quickTilt;
+  return {
+    forward: quickForward(),
+    left: -((x - sensor.neutral[0]) * left[0] + (y - sensor.neutral[1]) * left[1]),
+    slide: clamp((slides.velocity / MOST_SENSITIVE) * 3, -0.8, 0.8),
+    yaw: sensor.yaw - yawShown,
+    height: clamp(bounce * 0.06, -0.4, 0.4),
+  };
+}
+
 export function startTuning() {
+  yawShown = sensor.yaw;
+  bounce = 0;
   sensor.flatFor = 0;
   enter('flat');
 }
@@ -67,6 +95,9 @@ function next(): TuningStep {
 export function feedTuning(accel: Vec3, moving: Vec2, dt: number, time: number) {
   const { step } = tuning;
   if (step === 'done') return;
+  const m = Math.hypot(...sensor.gravity) || 1;
+  bounce += (dot(accel, sensor.gravity) / m - m - bounce) * ease(dt, 0.03);
+  yawShown += (sensor.yaw - yawShown) * ease(dt, Math.abs(sensor.spinRate) > 0.5 ? 6 : 0.7);
   if (step === 'flat') {
     if (sensor.flatFor < 1) return;
     calibrate();

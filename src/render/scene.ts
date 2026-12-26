@@ -32,20 +32,19 @@ export function drawScene() {
   drawBackdrop(palette, city, horizon, g.cameraX);
   drawGround(horizon);
 
-  const { landscape } = viewport;
-  const from = g.cameraX - (landscape ? 16 : 6);
-  const to = g.cameraX + (landscape ? 24 : 62);
+  const from = g.cameraX - 6;
+  const to = g.cameraX + 62;
   /** obstacles already behind the board cover it, so they come last */
   const passed: Obstacle[] = [];
   const obstacle = (o: Obstacle) => {
-    if (!landscape && o.end < g.x - 0.3) passed.push(o);
+    if (o.end < g.x - 0.3) passed.push(o);
     else drawObstacle(o, palette, city);
   };
 
   if (g.heights) drawHill(from, to, obstacle);
   else drawStreet(from, to);
   drawFinishLine();
-  if (!g.heights || landscape) for (const o of [...g.obstacles].reverse()) if (o.end >= from && o.x <= to) obstacle(o);
+  if (!g.heights) for (const o of [...g.obstacles].reverse()) if (o.end >= from && o.x <= to) obstacle(o);
 
   drawTrail();
   drawWave();
@@ -60,18 +59,17 @@ function placeCamera() {
   const x = g.cameraX;
   /* knees bend on landing */
   const z = g.cameraZ - 0.14 * landingSquash();
-  const y = g.y * 0.35;
-  if (landscape) {
-    const hill = hillAt(x + 3.5);
-    aimCamera([x + 1.2, -8.8, z + 3.7 + hill], [x + 2.4, 0, z + 0.6 + hill], width * 0.76, width / 2, height * 0.68);
-  } else
-    aimCamera(
-      [x - 4.4, -0.8 + y, z + 4.3 + (hillAt(x) + hillAt(x - 4.4)) / 2],
-      [x + 3.2, y, z + 0.3 + hillAt(x + 3.2)],
-      width * 1.45,
-      width / 2,
-      height * 0.63,
-    );
+  const y = g.y * 0.45;
+  /* a filmer rolling right behind the board: low enough to see the next obstacle, and from the side in landscape */
+  const back = landscape ? 4.9 : 4.1;
+  const ahead = landscape ? 2.6 : 3.4;
+  aimCamera(
+    [x - back, (landscape ? -4.9 : -0.8) + y, z + (landscape ? 2.6 : 2.9) + (hillAt(x) + hillAt(x - back)) / 2],
+    [x + ahead, y, z + (landscape ? 0.7 : 0.25) + hillAt(x + ahead)],
+    landscape ? height * 1.95 : width * 1.3,
+    width / 2,
+    height * (landscape ? 0.58 : 0.66),
+  );
   /* wider when fast, closer in slow motion, a kick on every pop */
   camera.focal *= 1 - 0.22 * clamp(speedAt(x) / g.spot.speed - 1, 0, 0.6);
   camera.focal *= 1 + 0.13 * g.slowMotion;
@@ -106,7 +104,7 @@ function drawGround(horizon: number) {
   const { spot, heights } = app.run;
   const bay = heights ? spot.palette.bay : undefined;
   ctx.fillStyle = bay ?? spot.palette.walk;
-  ctx.fillRect(0, horizon, width, height);
+  ctx.fillRect(0, horizon, width, Math.max(0, height - horizon));
   if (!bay) return;
   ctx.fillStyle = mix(bay, 0.25);
   for (let k = 0; k < 7; k++)
@@ -120,13 +118,9 @@ function drawStreet(from: number, to: number) {
   const { palette, city } = g.spot;
   const x = g.cameraX;
 
-  const first = Math.floor((x - (landscape ? 16 : 2)) / LOT);
+  const first = Math.floor((x - 2) / LOT);
   const lots: number[] = [];
-  for (let i = Math.ceil((x + (landscape ? 22 : 62)) / LOT); i >= first; i--) lots.push(i);
-  if (landscape) {
-    const away = (i: number) => Math.abs(i * LOT + 3.5 - x - 1.2);
-    lots.sort((a, b) => away(b) - away(a));
-  }
+  for (let i = Math.ceil((x + 62) / LOT); i >= first; i--) lots.push(i);
   for (const i of lots) {
     drawLot(i, 1, palette, city);
     if (!landscape) drawLot(i, -1, palette, city);
@@ -179,7 +173,7 @@ function drawHill(from: number, to: number, obstacle: (o: Obstacle) => void) {
   const { palette, city } = g.spot;
   const first = Math.floor(from / SLICE);
   const last = Math.ceil(to / SLICE);
-  const far = landscape ? -14 : -45;
+  const far = -45;
 
   const ground = (k: number) => {
     const q = k * SLICE;
@@ -204,24 +198,16 @@ function drawHill(from: number, to: number, obstacle: (o: Obstacle) => void) {
   const things = (k: number) => {
     const q = k * SLICE;
     if (g.cableCarX >= q && g.cableCarX < q + SLICE) drawCableCar(g.cableCarX);
-    if (!landscape) for (const o of g.obstacles) if (o.x >= q && o.x < q + SLICE) obstacle(o);
+    for (const o of g.obstacles) if (o.x >= q && o.x < q + SLICE) obstacle(o);
   };
 
-  if (landscape) {
-    for (let k = last; k >= first; k--) ground(k);
-    const slices: number[] = [];
-    for (let k = first - 4; k <= last; k++) slices.push(k);
-    const away = (k: number) => Math.abs(k * SLICE + 3.5 - (g.cameraX + 1.2));
-    slices.sort((a, b) => away(b) - away(a));
-    for (const k of slices) houses(k, 1);
-    for (let k = last; k >= first; k--) things(k);
-  } else
-    for (let k = last; k >= first - 3; k--) {
-      ground(k);
-      houses(k, 1);
-      houses(k, -1);
-      things(k);
-    }
+  for (let k = last; k >= first - 3; k--) {
+    ground(k);
+    houses(k, 1);
+    /* in landscape the camera stands there */
+    if (!landscape) houses(k, -1);
+    things(k);
+  }
 }
 
 /** Chequered line. */

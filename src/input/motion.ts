@@ -1,5 +1,5 @@
 import { emit, playHaptic } from '../core/events';
-import { clamp, ease, lerp } from '../core/math';
+import { clamp, DEG, ease, lerp } from '../core/math';
 import { dot, dot2, type Vec2, type Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
 import { flick, pop } from '../game/rider';
@@ -21,6 +21,20 @@ const LIMITS = {
   /** without a gyroscope: a slide this strong on the tail is a 360 */
   strongSlide: 0.45,
   flickWindow: 0.27,
+};
+
+const STEER = {
+  /** how far from the middle of the pavement the board can go */
+  edge: 1.05,
+  /** a slide moves the board at least this far, or this many times its impulse */
+  slideLeast: 0.5,
+  slide: 3.6,
+  /** turns up to `free` do nothing, from `full` on the board moves sideways at `speed` m/s */
+  free: 5 * DEG,
+  full: 25 * DEG,
+  speed: 2.4,
+  /** rad/s; faster is a shuvit */
+  spin: 2.8,
 };
 
 interface MotionSample {
@@ -152,10 +166,11 @@ function readFeet(moving: Vec2, dt: number, time: number) {
         : 0;
   sensor.slide = lerp(sensor.slide, clamp(lean + slideDetector.velocity * 0.95, -0.6, 0.6), ease(dt, 0.05));
 
+  if (sensor.gyro) steerByTurning(dt);
   if (sensor.window) return waitForFlick(sensor.window, slide, time);
 
   if (slide && !sensor.press && g.phase === 'roll') {
-    g.targetY = clamp(g.targetY + slide.dir * slide.impulse * 2.4, -1.05, 1.05);
+    steerTo(g.targetY + slide.dir * Math.max(STEER.slideLeast, slide.impulse * STEER.slide));
     playHaptic('notch');
   }
   const canPop = (g.phase === 'roll' && g.sinceLanding > 0.12) || g.phase === 'grind';
@@ -164,6 +179,22 @@ function readFeet(moving: Vec2, dt: number, time: number) {
     return;
   }
   readPress(forward, slide, dt, time);
+}
+
+const steerTo = (y: number) => {
+  app.run.targetY = clamp(y, -STEER.edge, STEER.edge);
+};
+
+/** The phone held turned to a side works like a handlebar. A quick spin is a shuvit and does not steer. */
+function steerByTurning(dt: number) {
+  const { phase, sinceLanding, targetY } = app.run;
+  const steering =
+    phase === 'roll' && sinceLanding > 0.5 && !sensor.press && !sensor.window && sensor.spinPeak < STEER.spin;
+  sensor.headingBase += (sensor.yaw - sensor.headingBase) * ease(dt, steering ? 6 : 0.12);
+  if (!steering) return;
+  const turn = sensor.yaw - sensor.headingBase;
+  const strength = clamp((Math.abs(turn) - STEER.free) / (STEER.full - STEER.free), 0, 1);
+  if (strength) steerTo(targetY + Math.sign(turn) * strength * STEER.speed * dt);
 }
 
 /** Spinning the phone looks like a small slide, so near a spin a slide has to be stronger to count. */

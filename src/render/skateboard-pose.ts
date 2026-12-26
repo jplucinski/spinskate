@@ -4,7 +4,7 @@ import { turned } from '../game/rider';
 import { app, speedAt } from '../game/state';
 import { grindFor } from '../game/tricks';
 import { sensor, TWIST } from '../input/sensor';
-import { AXLE, RIDE_HEIGHT } from './skateboard-size';
+import { AXLE, RIDE_HEIGHT, SIZE } from './skateboard-size';
 
 export interface BoardPose {
   /** a point on the board (forward, left, up from the middle of the deck) in the world */
@@ -70,13 +70,13 @@ export function boardPose(): BoardPose {
   if (sliding) turn = 1.5 * clamp(Math.abs(sensor.left) / 0.3, 0.35, 1) * Math.sign(sensor.left || 1);
   else if (grind === 'Crooked') turn = 0.45 * app.stance;
   else if (grind === 'Smith') turn = -0.4 * app.stance;
-  else if (g.phase === 'roll') turn = clamp((g.speedY / speedAt(g.x)) * 1.6, -0.5, 0.5);
+  else if (g.phase === 'roll') turn = clamp((g.speedY / speedAt(g.x)) * 2, -0.6, 0.6);
   g.slideYaw = lerp(g.slideYaw, turn, 0.2);
   yaw += g.slideYaw;
 
   if (g.phase === 'roll') {
     if (sensor.gyro) yaw += sensor.twist;
-    z += Math.abs(Math.sin(pitch)) * 0.45;
+    z += Math.abs(Math.sin(pitch)) * 0.45 * SIZE;
   }
   if (g.phase === 'bail') {
     const u = Math.min(g.bailTime / 0.7, 1);
@@ -86,8 +86,8 @@ export function boardPose(): BoardPose {
   }
 
   const onRail = g.phase === 'grind' && g.grindOn?.kind === 'rail';
-  const target = g.phase === 'bail' ? 0.12 : onRail ? (sliding ? 0.03 : 0.017 - AXLE) : RIDE_HEIGHT;
-  const lift = lerp(g.lift ?? RIDE_HEIGHT, target, 0.3);
+  const target = g.phase === 'bail' ? 0.12 : onRail ? (sliding ? 0.03 : 0.017 - AXLE * SIZE) : RIDE_HEIGHT * SIZE;
+  const lift = lerp(g.lift ?? RIDE_HEIGHT * SIZE, target, 0.3);
   g.lift = lift;
 
   const [cr, sr, cp, sp, cy, sy] = [roll, pitch, yaw].flatMap((a) => [Math.cos(a), Math.sin(a)]);
@@ -96,7 +96,7 @@ export function boardPose(): BoardPose {
     const h1 = y * sr + h * cr;
     const x1 = x * cp - h1 * sp;
     const h2 = x * sp + h1 * cp;
-    return [g.x + x1 * cy - y1 * sy, g.y + x1 * sy + y1 * cy, z + lift + h2];
+    return [g.x + (x1 * cy - y1 * sy) * SIZE, g.y + (x1 * sy + y1 * cy) * SIZE, z + lift + h2 * SIZE];
   };
   return { place, z, lift, squash: landingSquash(), sliding };
 }

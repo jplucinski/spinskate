@@ -6,7 +6,7 @@ import { app, pavement } from '../game/state';
 import { sensor } from '../input/sensor';
 import { line, polygon, sealed } from './shapes';
 import type { BoardPose } from './skateboard-pose';
-import { INCH, kick, PLY, sag } from './skateboard-size';
+import { INCH, kick, PLY, SIZE, sag } from './skateboard-size';
 
 const SUEDE = '#8a5a34';
 const SOLE: Vec2[] = [
@@ -63,7 +63,11 @@ function footPosition(foot: Foot, { place, z, lift, squash }: BoardPose, shift: 
   if (g.phase === 'bail') {
     /* step off to the side */
     const q = Math.min(1, g.bailTime / 0.5);
-    return [g.x + x, g.y - 0.95 * q * app.stance, lerp(z + 0.3, pavement(g.x) + 0.02, q) + Math.sin(q * Math.PI) * 0.4];
+    return [
+      g.x + x * SIZE,
+      g.y - 0.95 * q * app.stance,
+      lerp(z + 0.3, pavement(g.x) + 0.02, q) + Math.sin(q * Math.PI) * 0.4,
+    ];
   }
   if (!t) return place(x, 0, PLY + 0.005 + kick(x));
 
@@ -80,8 +84,8 @@ function footPosition(foot: Foot, { place, z, lift, squash }: BoardPose, shift: 
   const spinning = (t.flip || t.scoop) && t.time < t.duration;
   const clearance = spinning ? (t.big ? 0.48 : t.flip ? 0.3 : 0.13) : 0.07;
   return [
-    g.x + x + (flicks ? 0.24 * d * k : 0),
-    g.y + (flicks ? t.flip * 0.24 : t.scoop * 0.16) * k,
+    g.x + (x + (flicks ? 0.24 * d * k : 0)) * SIZE,
+    g.y + (flicks ? t.flip * 0.24 : t.scoop * 0.16) * k * SIZE,
     z + lift + 0.05 + clearance * Math.min(1, k * 1.5),
   ];
 }
@@ -90,7 +94,7 @@ function footPosition(foot: Foot, { place, z, lift, squash }: BoardPose, shift: 
 function drawShoe(at: Vec3, angle: number, squash: number) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
-  const scale = (12 * INCH) / 0.605;
+  const scale = (12 * INCH * SIZE) / 0.605;
   const wide = 1 + 0.14 * squash;
   const tall = 1 - 0.38 * squash;
   const place = (along: number, across: number, h: number): Vec3 => {

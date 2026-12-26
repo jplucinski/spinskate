@@ -2,6 +2,7 @@ import { changeLevel, GAINS, SENSES, type Sense, sensitivity } from '../input/se
 import { REPEATS, type TuningStep, tuning } from '../input/tuning';
 import { saveProgress } from '../platform/storage';
 import { $, show } from './dom';
+import { drawGuide, resetGuide } from './guide';
 import { pop } from './motion';
 
 const screen = $('#sense');
@@ -15,16 +16,16 @@ const tuneCount = $('#tune b');
 const ROWS: Record<Sense, [name: string, use: string]> = {
   tilt: ['Tilt', 'ollies, grinds'],
   slide: ['Slide', 'flips, steering'],
-  spin: ['Spin', 'shuvits'],
+  spin: ['Spin', 'shuvits, steering'],
   stomp: ['Stomp', 'landing off stairs'],
 };
 
 const STEPS: Record<Exclude<TuningStep, 'done'>, [title: string, text: string]> = {
-  flat: ['Lay it flat', 'Hold the phone flat and still, the way you ride.'],
-  tilt: ['Ollie', 'Tip the phone back onto the tail, then flick it forward.'],
-  slide: ['Slide', 'Slide the phone quickly to the side, as for a kickflip.'],
-  spin: ['Spin', 'Turn the phone flat, as for a pop shuvit. Not a 360.'],
-  stomp: ['Stomp', 'Move the phone quickly down and up, or knock on it.'],
+  flat: ['Lay it flat', 'Hold the phone still, the way you ride.'],
+  tilt: ['Ollie', 'Tip the phone back, then flick it forward.'],
+  slide: ['Slide', 'Slide the phone quickly to a side and stop.'],
+  spin: ['Spin', 'Keep it flat and turn it quickly, like a key.'],
+  stomp: ['Stomp', 'Move the phone quickly down and up.'],
 };
 /** seconds without a movement before the screen asks for a bigger one */
 const PATIENCE = 6;
@@ -89,15 +90,17 @@ export function hideSensitivity() {
 
 export function showTuning() {
   show(screen, false);
+  resetGuide();
   show(tuneScreen, true);
 }
 
 /** Called every frame while calibrating. */
-export function updateTuning() {
+export function updateTuning(dt: number) {
   if (tuning.step === 'done') return;
+  drawGuide(dt);
   const [title, text] = STEPS[tuning.step];
   tuneTitle.textContent = title;
-  tuneText.textContent = tuning.quietFor > PATIENCE ? `Nothing felt yet, move a bit more. ${text}` : text;
+  tuneText.textContent = tuning.quietFor > PATIENCE ? `Nothing felt yet. Do it quicker and bigger.` : text;
   const count = tuning.step === 'flat' ? '' : `${tuning.sizes.length} of ${REPEATS}`;
   if (tuneCount.textContent === count) return;
   tuneCount.textContent = count;

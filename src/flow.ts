@@ -77,11 +77,11 @@ async function tune() {
   showTuning();
 }
 
-function endTuning() {
+function endTuning(text = '') {
   stopTuning();
   saveProgress();
   app.mode = 'menu';
-  showSensitivity();
+  showSensitivity(text);
 }
 
 function pause(title = 'Paused') {
@@ -134,7 +134,7 @@ export function initFlow() {
       hideSensitivity();
       show(menu, true);
     },
-    endTuning,
+    () => endTuning(),
   );
   for (const b of $$('.tomenu')) b.onclick = toMenu;
   on('finish', finish);
@@ -157,8 +157,8 @@ export function advance(dt: number) {
       step(dt / 2);
       break;
     case 'tune':
-      updateTuning();
-      if (tuning.step === 'done') endTuning();
+      updateTuning(dt);
+      if (tuning.step === 'done') endTuning('Done. These levels fit your hands.');
       break;
     case 'pause':
       if (sensor.flatFor > HOLD.start) count();

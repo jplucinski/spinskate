@@ -31,7 +31,7 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Tip forward, then flick back                                      | Nollie                                                      |
 | Hold a tilt on an obstacle                                        | Grind or slide, depending on the pose                       |
 | Hold a tilt while rolling                                         | Manual                                                      |
-| Slide sideways while rolling                                      | Steer                                                       |
+| Slide sideways while rolling, or hold the phone turned             | Steer                                                       |
 | Back to flat                                                      | Land                                                        |
 | Quick down-up, or a knock on the phone                            | Stomp the landing, required off stairs                      |
 | Phone upright                                                     | Pause                                                       |
@@ -40,7 +40,7 @@ The board turns as fast as you flick or spin. A slow flick lands sketchy, and on
 
 ## Sensitivity
 
-People move their phones with different strength. Under Sensitivity in the menu, press Calibrate and make each movement three times: an ollie, a slide, a spin and a stomp. The game sets itself to your hands. You can also change each of the four by hand, in five steps. The phone remembers the result.
+People move their phones with different strength. Under Sensitivity in the menu, press Calibrate and make each movement three times: an ollie, a slide, a spin and a stomp. One phone on the screen shows the movement, the other copies yours. The game sets itself to your hands. You can also change each of the four by hand, in five steps. The phone remembers the result.
 
 ## Spots
 

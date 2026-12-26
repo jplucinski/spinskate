@@ -6,6 +6,9 @@ import type { Vec2 } from '../core/vector';
  */
 export const INCH = 0.0575;
 
+/** The board and the shoes next to the street; they shrink together and keep their proportions. */
+export const SIZE = 0.78;
+
 const WHEELBASE_HALF = (14.25 / 2) * INCH;
 export const BASEPLATE_HALF = (2.125 / 2) * INCH;
 /** centre of a truck */

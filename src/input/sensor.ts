@@ -77,6 +77,8 @@ export const sensor = {
   yawBase: 0,
   /** flat rotation since the press, radians */
   twist: 0,
+  /** which way is straight ahead when steering by turning the phone */
+  headingBase: 0,
   spinPeak: 0,
   spinRate: 0,
 
@@ -111,6 +113,7 @@ export function quickForward() {
 }
 
 export function releaseFeet() {
+  sensor.headingBase = sensor.yaw;
   sensor.press = null;
   sensor.window = null;
 }
