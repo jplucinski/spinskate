@@ -34,7 +34,6 @@
           <div class="seg" id="stance" role="group" aria-label="Stance">
             <button type="button" data-stance="1">Regular</button><button type="button" data-stance="-1">Goofy</button>
           </div>
-          <p id="msg" role="status" hidden></p>
         </div>
         <div>
           <div id="spots" role="group" aria-label="Spot"></div>
@@ -67,6 +66,17 @@
         <div class="row">
           <button type="button" id="calibrate">Calibrate</button
           ><button type="button" id="senseback" class="ghost">Back</button>
+        </div>
+      </section>
+      <section id="nosensor" class="card" role="status" hidden>
+        <div>
+          <h2>No sensor data</h2>
+          <p></p>
+          <ol></ol>
+        </div>
+        <div class="row">
+          <button type="button" id="askagain">Ask again</button
+          ><button type="button" id="nosensorback" class="ghost">Back</button>
         </div>
       </section>
       <section id="tune" class="card" hidden>

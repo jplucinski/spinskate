@@ -5,7 +5,6 @@ import { $, $$, formatScore, show } from './dom';
 
 export const menu = $('#menu');
 const howTo = $('#how');
-const notice = $('#msg');
 const play = $<HTMLButtonElement>('#play');
 const stances = $$<HTMLButtonElement>('#stance button');
 
@@ -31,11 +30,6 @@ export function updateMenu() {
     best.textContent = app.bests[i] ? `Best ${formatScore(app.bests[i])}` : i ? '' : 'Learn the tricks';
   });
   for (const b of stances) b.setAttribute('aria-pressed', String(Number(b.dataset.stance) === app.stance));
-}
-
-export function showNotice(text: string | null) {
-  notice.textContent = text;
-  show(notice, text !== null);
 }
 
 export function initMenu(onPlay: () => Promise<void>) {

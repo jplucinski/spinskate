@@ -14,7 +14,8 @@ import { enterFullscreen, keepAwake } from './platform/screen';
 import { saveProgress } from './platform/storage';
 import { reloadIfStale, watchForUpdates } from './platform/updates';
 import { $, $$, show } from './ui/dom';
-import { initMenu, menu, showNotice, updateMenu } from './ui/menu';
+import { initMenu, menu, updateMenu } from './ui/menu';
+import { hideNoSensor, showNoSensor } from './ui/no-sensor';
 import { banner, hud, results, setCountdown, setRing, showCountdown, showPause, showResults } from './ui/overlays';
 import { hideSensitivity, initSensitivity, showSensitivity, showTuning, updateTuning } from './ui/sensitivity';
 
@@ -36,7 +37,6 @@ function toMenu() {
   show(hud, false);
   show(banner, false);
   show(results, false);
-  showNotice(null);
   show(menu, true);
   startRun();
   say('');
@@ -44,16 +44,13 @@ function toMenu() {
   reloadIfStale();
 }
 
-const noSensorText = () =>
-  navigator.maxTouchPoints > 0
-    ? 'No sensor data. Open this page in Safari or Chrome, not in an app, and allow motion.'
-    : 'Open this page on a phone. A computer has no motion sensor.';
-
 async function play() {
   unlockAudio();
-  showNotice(null);
-  if (!(await requestMotion())) {
-    showNotice(noSensorText());
+  const answer = await requestMotion();
+  hideNoSensor();
+  if (answer !== 'ready') {
+    show(menu, false);
+    showNoSensor(answer, play, () => show(menu, true));
     return;
   }
   void enterFullscreen();
@@ -68,7 +65,13 @@ async function play() {
 
 async function tune() {
   unlockAudio();
-  if (!(await requestMotion())) return showSensitivity(noSensorText());
+  const answer = await requestMotion();
+  hideNoSensor();
+  if (answer !== 'ready') {
+    hideSensitivity();
+    showNoSensor(answer, tune, () => showSensitivity());
+    return;
+  }
   /* closed while the browser was asking for the sensor */
   if (app.mode !== 'menu') return;
   app.mode = 'tune';

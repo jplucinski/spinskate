@@ -49,6 +49,7 @@ Flat with a trick trainer, then LA, Philly and SF with stairs, gaps, ledges and 
 ## Limits
 
 - Safari on iPhone does not let web pages vibrate the phone. A low speaker thump stands in for it.
+- Without motion data the game says why and can ask for the sensor again. A browser that remembers a No does not show the question any more, so the screen also says where to turn motion back on.
 - Every spot is printed in tones of one colour plus red: drawing code picks ordinary colours and `src/render/ink.ts` turns them into those tones.
 - Shuvits use the phone's orientation sensor. Without it, slide the phone sideways on the tail instead.
 - Gesture thresholds were tuned on a simulated sensor, not on a real phone.

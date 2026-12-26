@@ -72,7 +72,8 @@
   flex-wrap: wrap;
 }
 #play,
-#calibrate {
+#calibrate,
+#askagain {
   flex: 1;
 }
 #menu .row {
@@ -94,10 +95,6 @@
   background: var(--bg);
   color: var(--line);
   box-shadow: inset 0 0 0 2px var(--line);
-}
-#msg {
-  font-weight: 700;
-  background: var(--bg);
 }
 #how {
   background: var(--bg);
@@ -254,7 +251,8 @@ button:focus-visible {
   padding: 16px 22px;
 }
 #sense,
-#tune {
+#tune,
+#nosensor {
   background: var(--bg);
   justify-content: space-between;
 }
@@ -339,4 +337,23 @@ button:focus-visible {
 }
 .landscape #guide {
   grid-area: 1 / 2 / 3 / 3;
+}
+#nosensor > div:first-child {
+  display: grid;
+  gap: 14px;
+}
+#nosensor p,
+#nosensor li {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#nosensor ol {
+  margin: 0;
+  padding-left: 1.4em;
+  display: grid;
+  gap: 8px;
+}
+#askagain:disabled {
+  opacity: 0.4;
 }

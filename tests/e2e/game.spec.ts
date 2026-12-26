@@ -152,3 +152,46 @@ test('calibration starts when the phone is flat and can be cancelled', async ({ 
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('heading', { name: 'Sensitivity' })).toBeVisible();
 });
+
+/** An iPhone-like browser: `answers` are given in order after `delay`, and motion data follows a "granted". */
+const askLikeIPhone = (page: Page, answers: string[], delay: number) =>
+  page.addInitScript(
+    ([given, ms]) => {
+      const queue = [...given];
+      const requestPermission = async () => {
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        const answer = queue.shift() ?? 'denied';
+        if (answer === 'granted')
+          setInterval(() => {
+            const accelerationIncludingGravity = { x: 0, y: 9.5, z: 2.4 };
+            dispatchEvent(Object.assign(new Event('devicemotion'), { accelerationIncludingGravity }));
+          }, 16);
+        return answer;
+      };
+      Object.assign(window, { DeviceMotionEvent: { requestPermission }, DeviceOrientationEvent: {} });
+    },
+    [answers, delay] as const,
+  );
+
+test('after a No the sensor can be asked for again', async ({ page }) => {
+  await askLikeIPhone(page, ['denied', 'granted'], 500);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Motion is off');
+  await page.getByRole('button', { name: 'Ask again' }).click();
+  await expect(page.getByText('Ready')).toBeVisible();
+  await expect(page.locator('#nosensor')).toBeHidden();
+});
+
+test('says how to unblock the sensor when the browser no longer asks', async ({ page }) => {
+  await askLikeIPhone(page, [], 0);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Sensitivity' }).click();
+  await page.getByRole('button', { name: 'Calibrate' }).click();
+  await expect(page.getByRole('status')).toContainText('Motion is blocked');
+  await page.getByRole('button', { name: 'Ask again' }).click();
+  await expect(page.getByRole('button', { name: 'Ask again' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByRole('heading', { name: 'Sensitivity' })).toBeVisible();
+});
