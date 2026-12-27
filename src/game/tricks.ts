@@ -49,16 +49,26 @@ const GRINDS = {
   '-1,-1': ['Smith', 400],
 } as const satisfies Record<string, Entry>;
 
+/** What the edge of a table adds. The nose turned over the table is a salad, turned away from it a suski. */
+const TABLE = { Salad: 450, Suski: 450 } as const;
+
 type NameIn<T extends Record<string, Entry>> = T[keyof T][0];
 type RegularTrick = NameIn<typeof AIR> | NameIn<typeof DEEP>;
-export type GrindName = NameIn<typeof GRINDS>;
+export type GrindName = NameIn<typeof GRINDS> | keyof typeof TABLE;
+export type ManualName = 'Manual' | 'Nose manual';
+
+/** Across a table: 1 = left edge, 0 = the middle, -1 = right edge. */
+export type Lane = Sign;
 export type TrickName = RegularTrick | 'Nollie' | `Nollie ${Uncapitalize<RegularTrick>}`;
 
 const table = (t: Record<string, Entry>) => t;
 const keyOf = (t: Record<string, Entry>, name: string) => Object.keys(t).find((k) => t[k][0] === name);
 const pair = (key: string) => key.split(',').map(Number) as [Sign, Sign];
 
-export const isGrind = (name: string): name is GrindName => keyOf(GRINDS, name) !== undefined;
+export const isManual = (name: string): name is ManualName => name === 'Manual' || name === 'Nose manual';
+export const isGrind = (name: string): name is GrindName => keyOf(GRINDS, name) !== undefined || name in TABLE;
+/** Held with a tilt after an ollie onto something, unlike a trick in the air. */
+export const isHeld = (name: string) => isGrind(name) || isManual(name);
 export const flipTricks: readonly RegularTrick[] = [...Object.values(AIR), ...Object.values(DEEP)].map(([n]) => n);
 export const grindNames: readonly GrindName[] = Object.values(GRINDS).map(([n]) => n);
 
@@ -97,9 +107,26 @@ export function grindFor(pose: string, stance: Stance): Entry {
   return table(GRINDS)[`${forward},${+left * stance}`];
 }
 
-/** The pose of the phone that makes a grind. */
+/** The same on an edge of a table, where leaning to a side always picks the nose or the tail. */
+export function tableGrindFor(pose: string, stance: Stance, lane: Lane): Entry<GrindName> {
+  const [name, points] = grindFor(pose, stance);
+  if (name !== 'Smith') return [name as GrindName, points];
+  const onTable = lane === stance ? 'Salad' : 'Suski';
+  return [onTable, TABLE[onTable]];
+}
+
+/** Where on a table a trick is done. Most grinds work on both edges; those are asked for from the side where the toes point at the table. */
+export const laneFor = (name: string, stance: Stance): Lane =>
+  isManual(name) ? 0 : name === 'Suski' ? (-stance as Lane) : stance;
+
+/** Can this be done in this lane? */
+export const fitsLane = (name: string, lane: Lane, stance: Stance) =>
+  name in TABLE || isManual(name) ? laneFor(name, stance) === lane : lane !== 0;
+
+/** The pose of the phone that makes a grind or a manual. */
 export function poseFor(name: string, stance: Stance): [forward: Sign, left: Sign] {
-  const key = keyOf(GRINDS, name);
+  if (isManual(name)) return [name === 'Manual' ? -1 : 1, 0];
+  const key = keyOf(GRINDS, name in TABLE ? 'Smith' : name);
   if (!key) throw new Error(`Unknown grind: ${name}`);
   const [forward, left] = pair(key);
   return [forward, (left * stance) as Sign];

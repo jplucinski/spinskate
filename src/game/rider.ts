@@ -4,9 +4,9 @@ import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
-import { isSolid, type Obstacle } from './course';
+import { isSolid, laneAt, type Obstacle, TABLE_EDGE } from './course';
 import { app, hillAt, obstacleAt, pavement, type ScoredTrick, speedAt, type Trick } from './state';
-import { grindFor, nameFrom, type Side, trickFor } from './tricks';
+import { grindFor, nameFrom, type Side, tableGrindFor, trickFor } from './tricks';
 
 const FALL = 13;
 
@@ -292,12 +292,16 @@ export function step(dt: number) {
   }
 }
 
-/** Sliding the phone sideways moves the board across the pavement, further the harder you slide. */
+/**
+ * Sliding the phone sideways moves the board across the pavement, further the harder you slide.
+ * Obstacles pull it to the middle, a table to its nearest lane.
+ */
 function steer(dt: number) {
   const g = app.run;
-  const near = g.obstacles.some((o) => o.x - g.x < speedAt(g.x) * 1.1 && o.end > g.x - 0.6);
-  if (near) g.targetY = 0;
-  const speed = g.phase === 'air' || g.phase === 'bail' ? 0 : (g.targetY - g.y) * (near ? 5 : 6);
+  const near = g.obstacles.find((o) => o.x - g.x < speedAt(g.x) * 1.1 && o.end > g.x - 0.6);
+  if (near && near.kind !== 'table') g.targetY = 0;
+  const target = near?.kind === 'table' ? laneAt(g.targetY) * TABLE_EDGE : g.targetY;
+  const speed = g.phase === 'air' || g.phase === 'bail' ? 0 : (target - g.y) * (near ? 5 : 6);
   g.speedY = lerp(g.speedY, speed, Math.min(1, dt * (near ? 9 : 14)));
   g.y += g.speedY * dt;
 }
@@ -366,6 +370,9 @@ function lockIn(o: Obstacle, top: number) {
   g.phase = 'grind';
   playHaptic('land');
   g.grindOn = o;
+  g.lane = o.kind === 'table' ? laneAt(g.y) : 0;
+  if (o.kind === 'table') g.targetY = g.lane * TABLE_EDGE;
+  g.manualTime = 0;
   g.z = top;
   g.impact = { time: 0, power: 0.4 };
   g.pose = null;
@@ -416,13 +423,22 @@ function grind(dt: number) {
   const { forward, left } = sensor;
   g.tiltedTime = Math.hypot(forward, left) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
   if (g.tiltedTime > 0.45) return bail('Too much tilt', o);
+  const onTable = o.kind === 'table';
+  if (onTable && !g.lane) {
+    if (balance(dt, 0.3) && g.manual?.name === o.want && g.manualTime > 0.75) completeTask(o);
+    return rollOff(o);
+  }
 
   /* a pose once taken is easier to keep than to enter */
   const [poseForward, poseLeft] = (g.pose || '0,0').split(',').map(Number);
   const [stay, enter] = [0.19 / gain('tilt'), 0.27 / gain('tilt')];
   const axis = (v: number, held: number) =>
     v > (held > 0 ? stay : enter) ? 1 : v < -(held < 0 ? stay : enter) ? -1 : 0;
-  const pose = `${axis(forward, poseForward)},${axis(left, poseLeft)}`;
+  const lean = axis(left, poseLeft);
+  /* on a table a lean is always on the nose or the tail, whichever is lower */
+  const end = axis(forward, poseForward) || (onTable && lean ? poseForward || (forward < 0 ? -1 : 1) : 0);
+  const pose = `${end},${lean}`;
+  const named = (p: string) => (onTable ? tableGrindFor(p, app.stance, g.lane) : grindFor(p, app.stance));
   if (pose !== g.candidatePose) {
     g.candidatePose = pose;
     g.poseTime = 0;
@@ -431,7 +447,7 @@ function grind(dt: number) {
   if (g.poseTime > 0.2 && pose !== g.pose) {
     g.pose = pose;
     g.poseHeld = 0;
-    g.grind = addToCombo(...grindFor(pose, app.stance));
+    g.grind = addToCombo(...named(pose));
   }
   if (g.grind && g.pose) {
     g.poseHeld += dt;
@@ -441,10 +457,17 @@ function grind(dt: number) {
       g.grindTick = 0;
       playHaptic('grind');
     }
-    if (g.poseHeld > 0.45 && grindFor(g.pose, app.stance)[0] === o.want) completeTask(o);
+    if (g.poseHeld > 0.45 && named(g.pose)[0] === o.want) completeTask(o);
   }
+  return rollOff(o);
+}
+
+/** Off the far end. */
+function rollOff(o: Obstacle) {
+  const g = app.run;
   if (g.x > o.end) {
     g.phase = 'air';
+    g.manual = null;
     g.speedZ = 1.2;
     g.popX = g.x;
     g.grindOn = null;
@@ -463,19 +486,29 @@ function roll(dt: number, o?: Obstacle) {
   g.tiltedTime = Math.abs(left) > tiltLimit(0.72) || Math.abs(forward) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
   if (g.tiltedTime > 0.5) return bail('Land flat');
 
-  const balancing =
-    g.sinceLanding > 0.45 && Math.abs(forward) > 0.25 / gain('tilt') && Math.abs(left) < 0.3 / gain('tilt');
-  if (!balancing) {
+  if (g.sinceLanding <= 0.45 || !balance(dt, 0.8)) {
     g.manual = null;
     g.manualTime = 0;
     g.flatTime += dt;
     if (g.flatTime > 0.7) bankCombo();
     return true;
   }
+  g.flatTime = 0;
+  return true;
+}
+
+/** A manual: tilted forward or back and not to a side. It counts after `least` seconds. Returns whether it is held. */
+function balance(dt: number, least: number) {
+  const g = app.run;
+  const { forward, left } = sensor;
+  if (Math.abs(forward) <= 0.25 / gain('tilt') || Math.abs(left) >= 0.3 / gain('tilt')) {
+    g.manual = null;
+    g.manualTime = 0;
+    return false;
+  }
   const name = forward > 0 ? 'Nose manual' : 'Manual';
   g.manualTime += dt;
-  if (g.manualTime > 0.8 && g.manual?.name !== name) g.manual = addToCombo(name, 60);
+  if (g.manualTime > least && g.manual?.name !== name) g.manual = addToCombo(name, 60);
   if (g.manual) g.manual.points += 160 * dt;
-  g.flatTime = 0;
   return true;
 }

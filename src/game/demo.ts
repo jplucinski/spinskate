@@ -1,9 +1,9 @@
 import { lerp } from '../core/math';
 import { sensor } from '../input/sensor';
-import { isGrindable } from './course';
+import { isGrindable, TABLE_EDGE } from './course';
 import { flick, pop } from './rider';
 import { app, nextObstacle, speedAt } from './state';
-import { type Gesture, gestureFor, poseFor } from './tricks';
+import { type Gesture, gestureFor, laneFor, poseFor } from './tricks';
 
 function moveTo(forward: number, left: number, k: number) {
   const g = app.run;
@@ -33,6 +33,7 @@ export function demoRider() {
   const o = nextObstacle();
   if (!o) return moveTo(0, 0, 0.15);
   const toGrind = isGrindable(o);
+  if (o.kind === 'table') g.targetY = laneFor(o.want, app.stance) * TABLE_EDGE;
   if (toGrind && g.phase === 'grind') {
     const [forward, left] = poseFor(o.want, app.stance);
     return moveTo(forward * 0.4, left * 0.4, 0.3);

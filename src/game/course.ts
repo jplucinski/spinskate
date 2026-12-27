@@ -1,5 +1,6 @@
 import { clamp, lerp } from '../core/math';
 import { type ObstacleKind, type ObstacleSpec, type Spot, STEP_LENGTH } from './spots';
+import type { Lane } from './tricks';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -59,7 +60,12 @@ export function hillHeight(heights: number[] | null, x: number) {
 export const speedOn = (spot: Spot, heights: number[] | null, x: number) =>
   spot.speed * (1 + (1.35 * (hillHeight(heights, x - 9) - hillHeight(heights, x))) / 9);
 
-export const isGrindable = (o: { kind: ObstacleKind }) => o.kind === 'rail' || o.kind === 'ledge';
+export const isGrindable = (o: { kind: ObstacleKind }) => o.kind === 'rail' || o.kind === 'ledge' || o.kind === 'table';
+
+/** Half the width of a table top, where its edges are. */
+export const TABLE_EDGE = 0.5;
+/** The lane nearest to this side position. */
+export const laneAt = (y: number): Lane => (y > TABLE_EDGE / 2 ? 1 : y < -TABLE_EDGE / 2 ? -1 : 0);
 export const isSolid = (o: { kind: ObstacleKind }) => o.kind === 'box' || isGrindable(o);
 
 function heightOf({ kind, length }: ObstacleSpec) {
@@ -71,6 +77,7 @@ function heightOf({ kind, length }: ObstacleSpec) {
     case 'rail':
       return 0.55;
     case 'ledge':
+    case 'table':
       return 0.5;
     case 'stairs':
       return length * 0.32;

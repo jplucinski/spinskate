@@ -2,9 +2,10 @@ import { CREAM, mix } from '../core/color';
 import { lerp } from '../core/math';
 import type { Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
-import type { Obstacle } from '../game/course';
+import { type Obstacle, TABLE_EDGE } from '../game/course';
 import { type City, type Palette, STEP_LENGTH } from '../game/spots';
 import { app, speedAt } from '../game/state';
+import { fitsLane, type Lane } from '../game/tricks';
 import { pen } from './ink';
 import { box, floor, line, polygon } from './shapes';
 
@@ -33,6 +34,9 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
     case 'ledge':
       drawLedge(o, palette, color, city);
       break;
+    case 'table':
+      drawTable(o, color);
+      break;
     case 'rail':
       drawRail(o, color);
       break;
@@ -45,6 +49,7 @@ function drawRunUp(o: Obstacle, palette: Palette) {
   const z = o.base;
   const speed = speedAt(o.x);
   const color = mix(palette.road, -0.3);
+  if (o.kind === 'table') return drawLanes(o, palette, color);
   for (let i = 0; i < 4; i++) {
     const q = o.x - speed * lerp(0.42, 0.16, i / 3);
     polygon(
@@ -60,6 +65,25 @@ function drawRunUp(o: Obstacle, palette: Palette) {
     );
   }
   for (const y of [-1.05, 0.95]) polygon(floor(o.x - speed * 1.1, o.x - speed * 0.5, y, y + 0.1, z), color);
+}
+
+/** Three arrows to the middle and the edges of a table; red = the trick asked for works there. */
+function drawLanes(o: Obstacle, palette: Palette, color: string) {
+  const speed = speedAt(o.x);
+  for (const lane of [1, 0, -1] as Lane[]) {
+    const y = lane * TABLE_EDGE;
+    const paint = fitsLane(o.want, lane, app.stance) ? palette.mark : color;
+    const [from, to] = [o.x - speed * 1.9, o.x - speed * 0.4];
+    polygon(floor(from, to, y - 0.05, y + 0.05, o.base), paint);
+    polygon(
+      [
+        [to, y - 0.17, o.base],
+        [to + 0.7, y, o.base],
+        [to, y + 0.17, o.base],
+      ],
+      paint,
+    );
+  }
 }
 
 function drawStairs(o: Obstacle, palette: Palette, color: string) {
@@ -109,20 +133,7 @@ function drawBox(o: Obstacle, color: string) {
 function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
   const z = o.base;
   const top = z + o.height;
-  if (city === 'la') {
-    /* schoolyard picnic tables */
-    const count = Math.round(o.length / 3.4);
-    const w = o.length / count;
-    for (let i = count - 1; i >= 0; i--) {
-      const a = o.x + i * w;
-      const b = a + w - 0.06;
-      const bench = mix(color, -0.12);
-      box(a + 0.05, b - 0.05, 0.62, 0.95, z + 0.2, z + 0.28, bench);
-      for (const q of [b - 0.6, a + 0.45]) box(q, q + 0.14, -0.7, 0.7, z, top - 0.09, mix(color, -0.35));
-      box(a, b, -0.5, 0.5, top - 0.09, top, color);
-      box(a + 0.05, b - 0.05, -0.95, -0.62, z + 0.2, z + 0.28, bench);
-    }
-  } else if (city === 'philly') {
+  if (city === 'philly') {
     /* granite with a lighter cap */
     box(o.x, o.end, -0.6, 0.6, z, top - 0.1, color);
     box(o.x - 0.05, o.end + 0.05, -0.66, 0.66, top - 0.1, top, color);
@@ -138,6 +149,25 @@ function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
     }
     box(o.x, o.end, -0.55, 0.55, top - 0.12, top, color);
   } else box(o.x, o.end, -0.55, 0.55, z, top, color);
+}
+
+/** Schoolyard picnic tables in a row. */
+function drawTable(o: Obstacle, color: string) {
+  const z = o.base;
+  const top = z + o.height;
+  const count = Math.round(o.length / 3.4);
+  const w = o.length / count;
+  const bench = mix(color, -0.12);
+  for (let i = count - 1; i >= 0; i--) {
+    const a = o.x + i * w;
+    const b = a + w - 0.06;
+    box(a + 0.05, b - 0.05, 0.72, 1.02, z + 0.2, z + 0.28, bench);
+    for (const q of [b - 0.6, a + 0.45]) box(q, q + 0.14, -0.8, 0.8, z, top - 0.09, mix(color, -0.35));
+    box(a, b, -TABLE_EDGE, TABLE_EDGE, top - 0.09, top, color);
+    /* the planks show where the middle ends */
+    for (const y of [-0.25, 0.25]) line([a, y, top + 0.002], [b, y, top + 0.002], mix(color, -0.35), 2);
+    box(a + 0.05, b - 0.05, -1.02, -0.72, z + 0.2, z + 0.28, bench);
+  }
 }
 
 function drawRail(o: Obstacle, color: string) {

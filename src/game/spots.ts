@@ -1,4 +1,4 @@
-import type { GrindName, TrickName } from './tricks';
+import type { GrindName, ManualName, TrickName } from './tricks';
 
 export type City = 'la' | 'philly' | 'sf';
 
@@ -19,14 +19,14 @@ export interface Palette {
   bay?: string;
 }
 
-export type ObstacleKind = 'box' | 'gap' | 'stairs' | 'ledge' | 'rail';
+export type ObstacleKind = 'box' | 'gap' | 'stairs' | 'ledge' | 'rail' | 'table';
 
 export interface ObstacleSpec {
   kind: ObstacleKind;
   /** metres */
   length: number;
   /** the trick to do here for the bonus */
-  want: TrickName | GrindName;
+  want: TrickName | GrindName | ManualName;
 }
 
 export interface Spot {
@@ -54,6 +54,8 @@ const stairs = (steps: number, want: TrickName): ObstacleSpec => ({
 });
 const ledge = (length: number, want: GrindName): ObstacleSpec => ({ kind: 'ledge', length, want });
 const rail = (length: number, want: GrindName): ObstacleSpec => ({ kind: 'rail', length, want });
+/** Picnic tables in a row: manuals in the middle, grinds and slides on the edges. */
+const table = (length: number, want: GrindName | ManualName): ObstacleSpec => ({ kind: 'table', length, want });
 
 export const SPOTS: readonly Spot[] = [
   {
@@ -107,11 +109,12 @@ export const SPOTS: readonly Spot[] = [
       gap(1.6, 'Ollie'),
       box('Ollie'),
       stairs(3, 'Ollie'),
-      ledge(10, '50-50'),
+      table(10, 'Manual'),
       gap(2, 'Kickflip'),
       stairs(4, 'Ollie'),
       rail(11, 'Boardslide'),
       box('Heelflip'),
+      table(10, 'Nosegrind'),
       stairs(6, 'Kickflip'),
     ],
   },
@@ -197,14 +200,15 @@ export const SPOTS: readonly Spot[] = [
     line: [
       gap(2.4, 'Kickflip'),
       stairs(5, 'FS shuvit'),
-      ledge(11, 'Tailslide'),
+      table(13, 'Tailslide'),
       stairs(6, 'Heelflip'),
       rail(12, 'Crooked'),
       box('Varial kickflip'),
       gap(3, 'Pop shuvit'),
-      ledge(12, 'Noseslide'),
+      table(13, 'Salad'),
       stairs(8, 'Hardflip'),
       rail(12, 'Boardslide'),
+      table(13, 'Suski'),
       gap(2.6, 'FS shuvit'),
     ],
   },

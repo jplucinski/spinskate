@@ -1,7 +1,7 @@
 import { sensor } from '../input/sensor';
-import { isGrindable } from './course';
+import { isGrindable, laneAt } from './course';
 import { app, nextObstacle, type Trick, wantedTrick } from './state';
-import { type Gesture, gestureFor, poseFor } from './tricks';
+import { fitsLane, type Gesture, gestureFor, isManual, poseFor } from './tricks';
 
 export const directionName = (v: number) => (v > 0 ? 'left' : v < 0 ? 'right' : 'straight');
 
@@ -24,8 +24,19 @@ export function coach(want: string, t: Trick) {
 export type Goal =
   { kind: 'pose'; forward: number; left: number } | { kind: 'gesture'; gesture: Gesture; toGrind: boolean };
 
-export function currentGoal(): Goal | null {
+/** The trick asked for or, in the wrong lane of a table, the nearest thing that works there. */
+export function reachableTrick() {
   const want = wantedTrick();
+  const g = app.run;
+  if (!want || g.phase === 'roll' || nextObstacle()?.kind !== 'table') return want;
+  const lane = laneAt(g.y);
+  if (fitsLane(want, lane, app.stance)) return want;
+  if (!lane) return 'Manual';
+  return isManual(want) ? '5-0' : want === 'Salad' ? 'Suski' : 'Salad';
+}
+
+export function currentGoal(): Goal | null {
+  const want = reachableTrick();
   if (!want) return null;
   const o = nextObstacle();
   const toGrind = !!o && isGrindable(o);

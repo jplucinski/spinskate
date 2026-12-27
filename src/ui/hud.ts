@@ -1,10 +1,10 @@
 import { on } from '../core/events';
 import { clamp } from '../core/math';
-import { currentGoal, directionName } from '../game/coach';
-import type { Obstacle } from '../game/course';
+import { currentGoal, directionName, reachableTrick } from '../game/coach';
+import { laneAt, type Obstacle } from '../game/course';
 import { comboPoints } from '../game/rider';
-import { app, nextObstacle, wantedTrick } from '../game/state';
-import type { Gesture } from '../game/tricks';
+import { app, nextObstacle } from '../game/state';
+import { fitsLane, type Gesture, laneFor } from '../game/tricks';
 import { sensor } from '../input/sensor';
 import { $, formatScore } from './dom';
 import { pop, shake } from './motion';
@@ -45,17 +45,24 @@ function describe({ side, scoop, flip, deep }: Gesture) {
 
 function grindPlace(o?: Obstacle) {
   if (o?.kind === 'rail') return 'rail';
-  return app.run.spot.city === 'la' ? 'table' : 'ledge';
+  return o?.kind === 'table' ? 'table' : 'ledge';
 }
 
 function currentHint(): [title: string, detail: string] {
   const g = app.run;
   if (g.phase === 'air' && g.drop) return ['Stomp', 'quick down-up to land'];
-  const want = wantedTrick();
+  const want = reachableTrick();
   const goal = currentGoal();
   if (!want || !goal) return [g.training ? 'All done' : 'Finish', ''];
   if (goal.kind === 'pose') return [want, goal.forward || goal.left ? 'hold the tilt' : 'hold it flat'];
   const o = nextObstacle();
+  if (o?.kind === 'table' && !fitsLane(want, laneAt(g.targetY), app.stance)) {
+    const lane = laneFor(want, app.stance);
+    return [
+      `Steer ${lane ? directionName(lane) : 'to the middle'}`,
+      `${lane ? 'table edge' : 'of the table'}, then ${want}`,
+    ];
+  }
   if (goal.toGrind) return [`Ollie to ${grindPlace(o)}`, `then ${want}`];
   const stomp = o?.kind === 'stairs' ? ', then stomp' : '';
   const count = g.training ? ` (${g.training.hits} of 2)` : '';

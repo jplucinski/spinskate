@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildCourse, hillHeight, isCrossing, isGrindable, pavementAt, speedOn } from '../../src/game/course';
 import { SPOTS } from '../../src/game/spots';
-import { isGrind } from '../../src/game/tricks';
+import { isHeld } from '../../src/game/tricks';
 
 describe.each(SPOTS.map((spot) => ({ name: spot.name, spot })))('$name', ({ spot }) => {
   const { obstacles, heights } = buildCourse(spot);
 
-  it('asks for grinds on rails and ledges, and for flips everywhere else', () => {
-    for (const o of obstacles) expect(isGrind(o.want)).toBe(isGrindable(o));
+  it('asks for grinds or manuals on rails, ledges and tables, and for flips everywhere else', () => {
+    for (const o of obstacles) expect(isHeld(o.want)).toBe(isGrindable(o));
   });
 
   it('leaves at least two seconds between obstacles', () => {

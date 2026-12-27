@@ -1,10 +1,10 @@
 import { vi } from 'vitest';
 import { on, type Tone } from '../../src/core/events';
 import { viewport } from '../../src/core/viewport';
-import { isGrindable, type Obstacle } from '../../src/game/course';
+import { isGrindable, laneAt, type Obstacle } from '../../src/game/course';
 import { step } from '../../src/game/rider';
 import { app, nextObstacle, pavement, speedAt, startRun, wantedTrick } from '../../src/game/state';
-import { type Gesture, gestureFor, poseFor, type Stance } from '../../src/game/tricks';
+import { type Gesture, gestureFor, laneFor, poseFor, type Stance } from '../../src/game/tricks';
 import { onMotion } from '../../src/input/motion';
 import { sensitivity } from '../../src/input/sensitivity';
 import { calibrate, resetPose, sensor } from '../../src/input/sensor';
@@ -128,6 +128,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
   let flickedAt = -9;
   let knockedAt = -9;
   let popped: Obstacle | null = null;
+  let steeredAt = -9;
 
   const press = (q: Gesture) => {
     gesture = q;
@@ -158,6 +159,13 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
       else if (since > 1.5) press(q);
     } else if (o) {
       const away = (o.x - g.x) / speedAt(g.x);
+      if (o.kind === 'table' && g.phase === 'roll' && away > 1.15 && time - steeredAt > 0.6) {
+        const way = laneFor(o.want, app.stance) - laneAt(g.targetY);
+        if (way && g.sinceLanding > 0.4) {
+          steeredAt = time;
+          phone.slide(Math.sign(way), 0.15, time);
+        }
+      }
       if (g.phase === 'grind') {
         phone.crooked = 0;
         const [forward, left] = poseFor(o.want, app.stance);

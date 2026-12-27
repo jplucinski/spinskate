@@ -1,6 +1,6 @@
 import { DEG } from '../core/math';
 import { app, wantedTrick } from '../game/state';
-import { type Gesture, gestureFor, isGrind } from '../game/tricks';
+import { type Gesture, gestureFor, isHeld } from '../game/tricks';
 import { SLIDE } from './slide';
 
 /**
@@ -15,10 +15,10 @@ const DEEP = { asked: 46 * DEG, free: 54 * DEG, notAsked: 60 * DEG };
 const pick = (limits: typeof FLIP, asked: boolean | undefined) =>
   asked === undefined ? limits.free : asked ? limits.asked : limits.notAsked;
 
-/** The gesture the course or the coach is waiting for; rails are entered with an ollie. */
+/** The gesture the course or the coach is waiting for; rails and tables are entered with an ollie. */
 export function askedGesture(): Gesture | null {
   const want = wantedTrick();
-  return want ? gestureFor(isGrind(want) ? 'Ollie' : want, app.stance) : null;
+  return want ? gestureFor(isHeld(want) ? 'Ollie' : want, app.stance) : null;
 }
 
 /** The weakest slide in this direction that flips the board, m/s. */

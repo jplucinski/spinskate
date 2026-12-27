@@ -2,7 +2,7 @@ import { emit } from '../core/events';
 import type { Vec3 } from '../core/vector';
 import { buildCourse, hillHeight, type Obstacle, pavementAt, speedOn } from './course';
 import { SPOTS, type Spot } from './spots';
-import type { Side, Stance } from './tricks';
+import type { Lane, Side, Stance } from './tricks';
 
 export type Mode = 'menu' | 'tune' | 'pause' | 'count' | 'run' | 'end';
 
@@ -71,6 +71,8 @@ export interface Run {
   stompCue: boolean;
 
   grindOn: Obstacle | null;
+  /** which part of a table the board is on */
+  lane: Lane;
   pose: string | null;
   candidatePose: string | null;
   poseTime: number;
@@ -115,6 +117,8 @@ export interface Run {
   /** the last touchdown: how long ago and how hard, 0-1 */
   impact: { time: number; power: number };
   slideYaw: number;
+  /** how far the board hangs off the edge of a table in a slide */
+  hangOff: number;
   lift: number | null;
 }
 
@@ -141,6 +145,7 @@ function createRun(index: number): Run {
     stompWait: 0,
     stompCue: false,
     grindOn: null,
+    lane: 0,
     pose: '0,0',
     candidatePose: null,
     poseTime: 0,
@@ -175,6 +180,7 @@ function createRun(index: number): Run {
     ribbon: null,
     impact: { time: 9, power: 0 },
     slideYaw: 0,
+    hangOff: 0,
     lift: null,
   };
 }

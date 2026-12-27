@@ -38,6 +38,13 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
+### Picnic tables
+
+The LA spots have picnic tables with three lanes. Steer to one before you pop; red arrows show where the trick asked for works.
+
+- Middle: only a manual or a nose manual.
+- Left and right edge: nosegrind, 5-0, crooked, noseslide, tailslide, salad and suski, or a 50-50 when held flat. The poses are the same as on other ledges. Tail down with a lean to the toe side is a salad on one edge and a suski on the other, because the nose points over the table or away from it.
+
 ## Sensitivity
 
 People move their phones with different strength. Under Sensitivity in the menu, press Calibrate and make each movement three times: an ollie, a slide, a spin and a stomp. One phone on the screen shows the movement, the other copies yours. The game sets itself to your hands. You can also change each of the four by hand, in five steps. The phone remembers the result.
