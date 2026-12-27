@@ -185,13 +185,13 @@ export function boardPose(): BoardPose {
     c.h = lerp(c.h, h, k);
   } else if (g.phase !== 'bail') {
     pitch = -lifted(pitchTilt);
-    lean = clamp(-rollTilt * 0.5 - g.accelY * 0.012, -0.3, 0.3);
+    lean = clamp(-rollTilt * 0.5 - g.accelY * 0.008 - sensor.steer * 0.12, -0.34, 0.34);
     if (g.steps) {
       /* down the edges of the steps, the tail slapping every one of them */
       pitch = -Math.atan2(g.steps.height, g.steps.length) * 0.85;
       bump = 0.05 * Math.abs(Math.sin(((g.x - g.steps.x) / STEP_LENGTH) * Math.PI));
     } else if (g.phase === 'roll') {
-      turn = Math.atan2(g.speedY, speedAt(g.x)) * 1.2;
+      turn = Math.atan2(g.speedY, speedAt(g.x)) + sensor.steer * 0.15;
       const [front, back] = [joint(g.x + TRUCK_X * SIZE), joint(g.x - TRUCK_X * SIZE)];
       pitch += (front - back) / (2 * TRUCK_X * SIZE);
       bump = (front + back) / 2;

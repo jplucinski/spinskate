@@ -4,7 +4,17 @@ import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
-import { farSide, isSmallGap, isSolid, laneAt, type Obstacle, SIDE_LINE, stepsOf, TABLE_EDGE } from './course';
+import {
+  farSide,
+  isGrindable,
+  isSmallGap,
+  isSolid,
+  laneAt,
+  type Obstacle,
+  SIDE_LINE,
+  stepsOf,
+  TABLE_EDGE,
+} from './course';
 import {
   app,
   hillAt,
@@ -337,10 +347,10 @@ function steer(dt: number) {
     g.y = lerp(g.y, edge, ease(dt, 0.055));
     return;
   }
-  const { target, near } = steeringTarget();
+  const { target, near } = g.phase === 'air' ? flightTarget() : steeringTarget();
   /* a spring, so that the board leans into a turn and out of it instead of jumping aside */
-  const stiff = near ? 7.5 : 6;
-  const flying = g.phase === 'air' || g.phase === 'bail';
+  const stiff = near ? 9 : 11;
+  const flying = (g.phase === 'air' && !near) || g.phase === 'bail';
   g.accelY = flying ? -g.speedY * 12 : stiff * stiff * (target - g.y) - 2 * stiff * g.speedY;
   g.speedY += g.accelY * dt;
   g.y += g.speedY * dt;
@@ -358,7 +368,7 @@ function touchCurb() {
   const o = g.sides.find((c) => c.kind === 'curb' && c.side === side && g.x > c.x - 0.3 && g.x < c.end);
   if (!o) return;
   const into = g.speedY * side;
-  if (into > 0.3 && g.sinceLanding > 0.25 && g.x > o.x && g.x < o.end - LAST_SLAPPY) {
+  if (into > 0.5 && g.sinceLanding > 0.25 && g.x > o.x && g.x < o.end - LAST_SLAPPY) {
     addToCombo('Slappy', 200);
     g.punch = clamp(into, 0.4, 1);
     lockIn(o, o.base + o.height);
@@ -382,17 +392,29 @@ function dropOff(o: Obstacle) {
   playHaptic('land');
 }
 
-/** Where the board goes: obstacles pull it to the middle, a table to its nearest lane, a ledge or rail on a side to its edge. */
+/** In the air the board is drawn to what it is about to land on: a ledge, a rail, the nearest lane of a table. */
+function flightTarget() {
+  const g = app.run;
+  const main = g.obstacles.find((o) => isGrindable(o) && o.x - g.x < speedAt(g.x) * 0.9 && o.end > g.x);
+  if (main) return { target: main.kind === 'table' ? laneAt(g.targetY) * TABLE_EDGE : 0, near: true };
+  const side = g.sides.find((o) => o.x - g.x < speedAt(g.x) * 0.9 && o.end > g.x && g.targetY * o.side > TO_SIDE);
+  return side ? { target: side.y, near: true } : { target: g.targetY, near: false };
+}
+
+/** Is a board rolling here in the way of the obstacle, or does it pass beside it? */
+function isInTheWay(o: Obstacle, y: number) {
+  if (o.kind === 'rail') return Math.abs(y) < 0.3;
+  if (o.kind === 'ledge') return y > -0.3;
+  return Math.abs(y) < (o.kind === 'table' ? 0.8 : 0.95);
+}
+
+/** On the ground the board goes where it is steered, right up to the pop. Only what stands on the sides guides it. */
 function steeringTarget() {
   const g = app.run;
   const speed = speedAt(g.x);
   const isNear = (o: Obstacle) => o.x - g.x < speed * 1.1 && o.end > g.x - 0.6;
-  const main = g.obstacles.find(isNear);
-  if (main) {
-    if (main.kind === 'table') return { target: laneAt(g.targetY) * TABLE_EDGE, near: true };
-    g.targetY = 0;
-    return { target: 0, near: true };
-  }
+  /* a ledge in the middle reaches to the left side: there is no way past it there */
+  if (g.obstacles.find(isNear)?.kind === 'ledge') g.targetY = Math.min(g.targetY, 0);
   const side = g.sides.find(isNear);
   if (!side) return { target: g.targetY, near: false };
   if (side.kind === 'curb') {
@@ -611,7 +633,8 @@ function roll(dt: number, o?: Obstacle) {
       playSound('land', 0.4);
       playHaptic('land');
     }
-  } else if (o && (isSolid(o) || isInGap(o))) return bail('Press the tail and flick before the obstacle', o);
+  } else if (o && (isSolid(o) ? isInTheWay(o, g.y) : isInGap(o)))
+    return bail('Press the tail and flick before the obstacle', o);
   g.tiltedTime = Math.abs(left) > tiltLimit(0.72) || Math.abs(forward) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
   if (g.tiltedTime > 0.9) return bail('Land flat');
 

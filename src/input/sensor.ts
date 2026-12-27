@@ -81,6 +81,10 @@ export const sensor = {
   twist: 0,
   /** which way is straight ahead when steering by turning the phone */
   headingBase: 0,
+  /** steering now: 1 = hard left, -1 = hard right */
+  steer: 0,
+  /** when the phone was last spun for a shuvit */
+  spunAt: -9,
   spinPeak: 0,
   spinRate: 0,
 
@@ -116,6 +120,8 @@ export function quickForward() {
 
 export function releaseFeet() {
   sensor.headingBase = sensor.yaw;
+  sensor.steer = 0;
+  sensor.spunAt = -9;
   sensor.press = null;
   sensor.window = null;
 }

@@ -6,7 +6,17 @@ import { flick, pop } from '../game/rider';
 import { app } from '../game/state';
 import { askedGesture, deepLimit, flipLimit, scoopLimit } from './intent';
 import { gain } from './sensitivity';
-import { boardAxes, type FlickWindow, GRAVITY, now, type Press, quickForward, sensor, tiltFromNeutral } from './sensor';
+import {
+  boardAxes,
+  type FlickWindow,
+  GRAVITY,
+  now,
+  type Press,
+  quickForward,
+  sensor,
+  TWIST,
+  tiltFromNeutral,
+} from './sensor';
 import { SLIDE, type Slide, slideDetector } from './slide';
 import { createSmoother } from './smooth';
 import { spinOffset } from './spin';
@@ -30,9 +40,12 @@ const STEER = {
   /** a slide moves the board at least this far, or this many times its impulse */
   slideLeast: 0.25,
   slide: 3.6,
+  /** the phone leaned to a side like a deck on its trucks, sine of the angle; the same limits as for turning */
+  leanFree: 0.05,
+  leanFull: 0.26,
   /** turns up to `free` do nothing, from `full` on the board moves sideways at `speed` m/s */
-  free: 2.5 * DEG,
-  full: 14 * DEG,
+  free: 6 * DEG,
+  full: 18 * DEG,
   speed: 3,
 };
 
@@ -175,7 +188,7 @@ function readFeet(moving: Vec2, dt: number, time: number) {
         : 0;
   sensor.slide = lerp(sensor.slide, clamp(lean + slideDetector.velocity * 0.95, -0.6, 0.6), ease(dt, 0.05));
 
-  if (sensor.gyro) steerByTurning(dt);
+  steer(dt, time);
   if (sensor.window) return waitForFlick(sensor.window, slide, time);
 
   if (slide && !sensor.press && (g.phase === 'roll' || onCurb())) {
@@ -197,17 +210,36 @@ const steerTo = (y: number) => {
   app.run.targetY = clamp(y, -STEER.edge, STEER.edge);
 };
 
-/** The phone held turned to a side works like a handlebar, however quickly it is turned: a shuvit needs the tail pressed. */
-function steerByTurning(dt: number) {
-  const { phase, sinceLanding, targetY } = app.run;
-  const steering = ((phase === 'roll' && sinceLanding > 0.5) || onCurb()) && !sensor.press && !sensor.window;
+/** -1 to 1. Gentle at first, so that a trembling hand hardly shows. */
+const strengthOf = (v: number, free: number, full: number) =>
+  Math.sign(v) * clamp((Math.abs(v) - free) / (full - free), 0, 1) ** 1.3;
+
+/**
+ * Leaning the phone to a side turns the board, as on trucks. Turning the phone flat, like a handlebar, does the same.
+ * A press or a jump only holds the steering for a moment.
+ */
+function steer(dt: number, time: number) {
+  const { phase, targetY, sinceLanding } = app.run;
+  const isPressing = !!sensor.press && (sensor.press.held < 0.5 || sensor.spinPeak > 2.5);
+  const isFree = !isPressing && !sensor.window;
+  /* in a grind a lean picks the grind; after it and after a landing there is a moment to level out */
+  const leans = isFree && phase === 'roll' && sinceLanding > 0.25;
+  const lean = leans ? strengthOf(sensor.left * gain('tilt'), STEER.leanFree, STEER.leanFull) : 0;
+  const turn = sensor.gyro ? turnedBy(dt, time, isFree && (phase === 'roll' || onCurb())) : 0;
+  const strength = clamp(lean + strengthOf(turn, STEER.free, STEER.full), -1, 1);
+  sensor.steer += (strength - sensor.steer) * ease(dt, 0.04);
+  if (strength) steerTo(targetY + strength * STEER.speed * dt);
+}
+
+/** How far the phone is turned from straight ahead, radians. */
+function turnedBy(dt: number, time: number, isFree: boolean) {
+  /* after a shuvit the phone comes back from wherever the spin ended, and that is the new straight ahead */
+  const isSpinning = time - sensor.spunAt < 0.9 || app.run.phase === 'bail';
   const turn = sensor.yaw - sensor.headingBase;
-  /* straight ahead follows the hand slowly, and hardly at all while turned, or straightening up would steer back */
-  sensor.headingBase += turn * ease(dt, steering ? (Math.abs(turn) < STEER.free ? 3 : 14) : 0.12);
-  if (!steering) return;
-  /* gentle at first, so that a trembling hand hardly shows */
-  const strength = clamp((Math.abs(turn) - STEER.free) / (STEER.full - STEER.free), 0, 1) ** 1.5;
-  if (strength) steerTo(targetY + Math.sign(turn) * strength * STEER.speed * dt);
+  /* nothing tells which way is straight ahead, so it follows the hand: a phone left a bit askew must not steer for long */
+  if (isSpinning) sensor.headingBase += turn * ease(dt, 0.12);
+  else if (isFree) sensor.headingBase += turn * ease(dt, 2.5);
+  return isFree && !isSpinning ? turn : 0;
 }
 
 /** Spinning the phone looks like a small slide, so near a spin a slide has to be stronger to count. */
@@ -224,6 +256,7 @@ function rejectSpin(slide: Slide | null) {
 function trackTwist(foot: Press | FlickWindow) {
   const twist = sensor.yaw - foot.yawStart;
   if (Math.abs(twist) > Math.abs(foot.twist)) foot.twist = twist;
+  if (Math.abs(foot.twist) > TWIST.scoop) sensor.spunAt = now();
   foot.peakSpin = Math.max(foot.peakSpin || 0, Math.abs(sensor.spinRate));
 }
 

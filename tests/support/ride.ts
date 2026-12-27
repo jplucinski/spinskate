@@ -164,6 +164,9 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
         steeredAt = time;
         phone.slide(side, 0.3, time);
       }
+    /* back to the middle after a side, the way a player would: by leaning */
+    if (!extra && g.phase === 'roll' && o?.kind !== 'table' && Math.abs(g.targetY) > 0.3)
+      phone.targetLeft = -Math.sign(g.targetY) * 0.2;
     if (g.training && want) {
       const since = time - flickedAt;
       const q = gestureFor(want, app.stance);

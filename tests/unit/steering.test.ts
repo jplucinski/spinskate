@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewport } from '../../src/core/viewport';
-import { step } from '../../src/game/rider';
+import { pop, step } from '../../src/game/rider';
 import { app, startRun } from '../../src/game/state';
 import { onMotion } from '../../src/input/motion';
 import { resetPose, sensor } from '../../src/input/sensor';
@@ -65,10 +65,10 @@ it('rolls straight when the phone only trembles', () => {
   expect(Math.abs(roll(5, new PhoneSimulator(), (t) => 3 * Math.sin(t * 5)))).toBeLessThan(0.1);
 });
 
-it.each([1, -1])('a small turn is enough (%i)', (side) => {
+it.each([1, -1])('a turn of 16 degrees is enough (%i)', (side) => {
   const phone = new PhoneSimulator();
   roll(1, phone);
-  expect(roll(1, phone, (t) => side * 12 * Math.min(1, t / 0.3)) * side).toBeGreaterThan(0.6);
+  expect(roll(1, phone, (t) => side * 16 * Math.min(1, t / 0.3)) * side).toBeGreaterThan(0.6);
 });
 
 it.each([1, -1])('a quick turn steers at once (%i)', (side) => {
@@ -82,4 +82,94 @@ it.each([1, -1])('straightening the phone does not steer back (%i)', (side) => {
   roll(1, phone);
   const there = roll(0.8, phone, (t) => side * 15 * Math.max(0, Math.min(1, t / 0.2, (0.7 - t) / 0.2))) * side;
   expect(roll(1.5, phone) * side).toBeGreaterThan(there - 0.05);
+});
+
+it('steers all the way to an obstacle and right after a landing', () => {
+  const phone = new PhoneSimulator();
+  startRun(1);
+  const g = app.run;
+  const [first] = g.obstacles;
+  g.x = first.x - 3;
+  phone.targetLeft = -0.25;
+  expect(roll(0.6, phone)).toBeLessThan(-0.6);
+  g.x = 0;
+  g.y = g.targetY = 0;
+  g.sinceLanding = 0;
+  expect(roll(0.7, phone)).toBeLessThan(-0.6);
+});
+
+it('keeps steering the same way after an ollie with the phone still turned', () => {
+  const phone = new PhoneSimulator();
+  startRun(0);
+  roll(0.5, phone);
+  const turn = (t: number) => -18 * Math.min(1, t / 0.1);
+  roll(0.3, phone, turn);
+  pop(1, 0, false);
+  roll(1.2, phone, () => -18);
+  app.run.y = app.run.targetY = 0;
+  expect(roll(0.6, phone, () => -18)).toBeLessThan(-0.5);
+  const before = app.run.y;
+  expect(roll(0.6, phone)).toBeLessThan(before + 0.1);
+});
+
+it('a rail can be passed on the side, and an ollie next to it still lands on it', () => {
+  for (const jumps of [false, true]) {
+    startRun(1);
+    const g = app.run;
+    const rail = g.obstacles.find((o) => o.kind === 'rail');
+    if (!rail) throw new Error('No rail');
+    Object.assign(g, { x: rail.x - 1.9, y: -0.9, targetY: -0.9, z: rail.base });
+    if (jumps) pop(1, 0, false);
+    let grinds = false;
+    while (g.x < rail.end) {
+      step(1 / 120);
+      grinds ||= g.phase === 'grind' && Math.abs(g.y) < 0.05;
+    }
+    expect([g.bails, grinds]).toEqual([0, jumps]);
+  }
+});
+
+describe('leaning the phone like a board', () => {
+  it.each([1, -1])('steers to that side, more the further it leans (%i)', (side) => {
+    const ride = (lean: number) => {
+      const phone = new PhoneSimulator();
+      startRun(0);
+      resetPose();
+      roll(1, phone);
+      phone.targetLeft = lean * side;
+      return roll(0.5, phone) * side;
+    };
+    const [little, more, most] = [ride(0.1), ride(0.17), ride(0.25)];
+    expect(little).toBeGreaterThan(0.05);
+    expect(more).toBeGreaterThan(little + 0.2);
+    expect(most).toBeGreaterThan(more + 0.2);
+  });
+
+  it('works without a gyroscope', () => {
+    const phone = new PhoneSimulator();
+    for (let i = 0; i < 90; i++) {
+      phone.targetLeft = i > 45 ? 0.25 : 0;
+      time += FRAME;
+      const [x, y, z] = phone.sample(time).acceleration;
+      onMotion({ accelerationIncludingGravity: { x, y, z } });
+      step(FRAME);
+    }
+    expect(app.run.y).toBeGreaterThan(0.5);
+  });
+
+  it('stays where it was steered when the phone is level again', () => {
+    const phone = new PhoneSimulator();
+    roll(1, phone);
+    phone.targetLeft = 0.2;
+    const there = roll(0.4, phone);
+    phone.targetLeft = 0;
+    expect(roll(2, phone)).toBeGreaterThan(there - 0.05);
+  });
+});
+
+it('a phone left a bit askew after a shuvit does not steer the board away', () => {
+  const phone = new PhoneSimulator();
+  startRun(0);
+  roll(0.5, phone);
+  expect(Math.abs(roll(5, phone, (t) => 7 * Math.min(1, t / 0.1)))).toBeLessThan(0.15);
 });
