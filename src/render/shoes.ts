@@ -33,7 +33,7 @@ type Foot = 'front' | 'back';
 /** Two shoes, toes right for regular and left for goofy. */
 export function drawShoes(pose: BoardPose) {
   const g = app.run;
-  const angle = pose.sliding ? g.slideYaw * 0.35 : 0;
+  const angle = g.slideYaw * 0.35 * pose.sliding;
   const shift = footShift();
   const feet: Foot[] = viewport.landscape ? ['back', 'front'] : ['front', 'back'];
   for (const foot of feet) {

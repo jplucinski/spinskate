@@ -148,6 +148,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
   return (time: number) => {
     const g = app.run;
     phone.targetForward = phone.targetLeft = 0;
+    if (g.phase === 'bail') popped = null;
     const nearGround = g.speedZ < 0 && g.z - pavement(g.x) < 0.35;
     if (stomps && g.drop && !g.stomp && nearGround && time - knockedAt > 0.5) {
       knockedAt = time;

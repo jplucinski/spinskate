@@ -36,6 +36,8 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Quick down-up, or a knock on the phone                            | Stomp the landing, required off stairs                      |
 | Phone upright                                                     | Pause                                                       |
 
+After a slam you get up in front of the same obstacle and try it again.
+
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
 ### Ledges and rails on the sides
@@ -61,6 +63,7 @@ Flat with a trick trainer, then LA, Philly and SF with stairs, gaps, ledges and 
 
 - Safari on iPhone does not let web pages vibrate the phone. A low speaker thump stands in for it.
 - Without motion data the game says why and can ask for the sensor again. A browser that remembers a No does not show the question any more, so the screen also says where to turn motion back on.
+- On phones that report movement and gravity separately, tilt is read from gravity alone, so pushes and jolts do not look like tilts. Other phones get a slower estimate.
 - Every spot is printed in tones of one colour plus red: drawing code picks ordinary colours and `src/render/ink.ts` turns them into those tones.
 - Shuvits use the phone's orientation sensor. Without it, slide the phone sideways on the tail instead.
 - Gesture thresholds were tuned on a simulated sensor, not on a real phone.

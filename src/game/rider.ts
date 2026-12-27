@@ -23,7 +23,7 @@ export function pop(side: Side, scoop: number, deep: boolean, power = 0.7) {
   if (g.phase === 'bail' || g.phase === 'air') return;
   g.popX = g.x;
   g.phase = 'air';
-  g.speedZ = 4.6 + 1.5 * power;
+  g.speedZ = 4.2 + 2.1 * power;
   g.airTime = 0;
   g.crest = 0;
   g.drop = null;
@@ -33,7 +33,7 @@ export function pop(side: Side, scoop: number, deep: boolean, power = 0.7) {
   g.manual = null;
   playSound('pop', power);
   playHaptic('pop', power);
-  g.hitStop = 0.045;
+  g.hitStop = 0.03;
   g.punch = power;
   const ground = pavement(g.x);
   g.wave = { x: g.x - 0.75 * side, y: g.y, z: ground > g.z - 0.1 ? ground : g.z, time: 0, power };
@@ -224,10 +224,20 @@ function landTrick(onGround: boolean) {
   for (const o of g.obstacles) if (o.want === t.name && o.x > g.popX - 0.5 && o.x < g.x + 1) completeTask(o);
 }
 
+/** Where to try an obstacle again: far enough to steer and to wind up, but behind the one before it. */
+function beforeObstacle(o?: Obstacle | null) {
+  const g = app.run;
+  if (!o) return g.x + 1;
+  const previous = g.obstacles.findLast((p) => p.end < o.x);
+  return Math.max(o.x - speedAt(o.x) * 2.3, previous ? previous.end + 1 : 0);
+}
+
 /** Always false: the rider is no longer upright. */
 function bail(why: string, o?: Obstacle | null): false {
   const g = app.run;
   if (g.phase === 'bail') return false;
+  /* came down behind it */
+  const missed = g.phase === 'air' ? g.obstacles.findLast((m) => m.x > g.popX && m.x < g.x) : undefined;
   g.ribbon = null;
   g.bailRoll = g.trick?.roll ?? 0;
   g.bailYaw = g.trick?.yaw ?? 0;
@@ -238,7 +248,7 @@ function bail(why: string, o?: Obstacle | null): false {
   g.trick = null;
   g.manual = null;
   sensor.window = null;
-  g.respawnX = o ? o.end + 1.2 : g.x + 1;
+  g.respawnX = beforeObstacle(o ?? missed);
   say('Slam', why, 'slam');
   playSound('bail');
   playHaptic('bail');
@@ -302,13 +312,16 @@ function steer(dt: number) {
   const o = g.grindOn;
   if (g.phase === 'grind' && o) {
     g.targetY = o.kind === 'table' ? g.lane * TABLE_EDGE : o.y;
-    g.speedY = 0;
+    g.speedY = g.accelY = 0;
     g.y = lerp(g.y, g.targetY, 1 - Math.exp(-dt * 18));
     return;
   }
   const { target, near } = steeringTarget();
-  const speed = g.phase === 'air' || g.phase === 'bail' ? 0 : (target - g.y) * (near ? 5 : 6);
-  g.speedY = lerp(g.speedY, speed, Math.min(1, dt * (near ? 9 : 14)));
+  /* a spring, so that the board leans into a turn and out of it instead of jumping aside */
+  const stiff = near ? 7.5 : 6;
+  const flying = g.phase === 'air' || g.phase === 'bail';
+  g.accelY = flying ? -g.speedY * 12 : stiff * stiff * (target - g.y) - 2 * stiff * g.speedY;
+  g.speedY += g.accelY * dt;
   g.y += g.speedY * dt;
 }
 
@@ -331,14 +344,20 @@ function steeringTarget() {
   return { target, near: true };
 }
 
-/** Tumble, then get up behind the obstacle. */
+/** Tumble, then get up in front of the same obstacle. */
 function slam(dt: number) {
   const g = app.run;
   g.bailTime += dt;
   g.x += (g.bailTime < 0.5 ? 2 : 0) * dt * (obstacleAt(g.x + 0.3) ? 0 : 1);
   g.z = Math.max(pavement(g.x), g.z - 4 * dt);
-  if (g.bailTime <= 1.5) return;
-  g.x = Math.max(g.x, g.respawnX);
+  if (g.bailTime <= 1.2) return;
+  g.x = g.respawnX;
+  g.y = g.targetY;
+  g.speedY = 0;
+  g.drop = null;
+  g.grindOn = null;
+  g.stompWait = 0;
+  g.botPoppedAt = null;
   g.z = pavement(g.x);
   g.phase = 'roll';
   g.sinceLanding = 0;
@@ -481,7 +500,7 @@ function grind(dt: number) {
       g.grindTick = 0;
       playHaptic('grind');
     }
-    if (g.poseHeld > 0.45 && (o.side || named(g.pose)[0] === o.want)) completeTask(o);
+    if (g.poseHeld > 0.35 && (o.side || named(g.pose)[0] === o.want)) completeTask(o);
   }
   return rollOff(o);
 }

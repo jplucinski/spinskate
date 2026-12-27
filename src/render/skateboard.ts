@@ -91,7 +91,10 @@ function drawShadow({ place }: BoardPose) {
 }
 
 /** Trucks and wheels. Only the faces turned to the camera are drawn, each shaded by its own angle. */
-function createChassis({ place }: BoardPose, eye: Vec3) {
+function createChassis({ placeTruck }: BoardPose, eye: Vec3) {
+  /** the truck being drawn */
+  let end = 1;
+  const place = (x: number, y: number, h: number) => placeTruck(end, x, y, h);
   const { phase, x: travelled, spot } = app.run;
   const { mark } = spot.palette;
   const distance = (p: Vec3) => {
@@ -155,7 +158,7 @@ function createChassis({ place }: BoardPose, eye: Vec3) {
     paint(ring(outside, WHEEL_RADIUS * 0.17, 8), '#4a4a48');
   };
 
-  const truck = (end: number) => {
+  const truck = () => {
     const x = TRUCK_X * end;
     const pivot = x - end * 0.042;
     const hanger = (u: number): Vec3[] => [
@@ -179,8 +182,11 @@ function createChassis({ place }: BoardPose, eye: Vec3) {
 
   return {
     draw() {
-      const frontIsFarther = distance([TRUCK_X, 0, AXLE]) > distance([-TRUCK_X, 0, AXLE]);
-      for (const end of frontIsFarther ? [1, -1] : [-1, 1]) truck(end);
+      const away = [-1, 1].map((side) => {
+        end = side;
+        return distance([TRUCK_X * side, 0, AXLE]);
+      });
+      for (end of away[1] > away[0] ? [1, -1] : [-1, 1]) truck();
     },
   };
 }

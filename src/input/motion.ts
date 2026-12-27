@@ -8,6 +8,7 @@ import { askedGesture, deepLimit, flipLimit, scoopLimit } from './intent';
 import { gain } from './sensitivity';
 import { boardAxes, type FlickWindow, GRAVITY, now, type Press, quickForward, sensor, tiltFromNeutral } from './sensor';
 import { SLIDE, type Slide, slideDetector } from './slide';
+import { createSmoother } from './smooth';
 import { spinOffset } from './spin';
 import { feedTuning } from './tuning';
 
@@ -27,10 +28,10 @@ const STEER = {
   /** how far from the middle of the pavement the board can go */
   edge: 1.05,
   /** a slide moves the board at least this far, or this many times its impulse */
-  slideLeast: 0.5,
+  slideLeast: 0.25,
   slide: 3.6,
   /** turns up to `free` do nothing, from `full` on the board moves sideways at `speed` m/s */
-  free: 5 * DEG,
+  free: 3 * DEG,
   full: 25 * DEG,
   speed: 2.4,
   /** rad/s; faster is a shuvit */
@@ -43,6 +44,9 @@ interface MotionSample {
   accelerationIncludingGravity: { x: number | null; y: number | null; z: number | null } | null;
 }
 
+const smoothForward = createSmoother(1.6, 5);
+const smoothLeft = createSmoother(1.6, 5);
+
 const isPicking = () => app.mode === 'menu' || app.mode === 'pause';
 
 export function onMotion(event: MotionSample) {
@@ -54,13 +58,20 @@ export function onMotion(event: MotionSample) {
   sensor.ready = true;
 
   const accel: Vec3 = [raw.x * sensor.sign, (raw.y ?? 0) * sensor.sign, raw.z * sensor.sign];
-  if (!trackPosition(accel, dt)) return;
+  const own = event.acceleration;
+  /* gravity alone, if the phone knows it: then a push or a jolt does not look like a tilt */
+  sensor.fused = own?.x != null && own.y != null && own.z != null;
+  const pull: Vec3 = [
+    accel[0] - (own?.x ?? 0) * sensor.sign,
+    accel[1] - (own?.y ?? 0) * sensor.sign,
+    accel[2] - (own?.z ?? 0) * sensor.sign,
+  ];
+  if (!trackPosition(accel, sensor.fused ? pull : accel, dt)) return;
   if (hearsStomp(accel, time)) {
     app.run.stomp = app.run.airTime || 0.01;
     playHaptic('pop', 0.6);
   }
   /* without gravity, a phone that also leans to the side is not taken for one that slides */
-  const own = event.acceleration;
   const moving: Vec2 =
     own?.x != null && own.y != null ? [own.x * sensor.sign, own.y * sensor.sign] : [accel[0], accel[1]];
   if (app.mode === 'tune') feedTuning(accel, moving, dt, time);
@@ -70,12 +81,12 @@ export function onMotion(event: MotionSample) {
 }
 
 /** Which way is down, and is the phone flat, upright or upside down? Returns false when the axes had to be turned over. */
-function trackPosition(accel: Vec3, dt: number) {
-  const k = ease(dt, 0.07);
-  for (let i = 0; i < 3; i++) sensor.gravity[i] += (accel[i] - sensor.gravity[i]) * k;
+function trackPosition(accel: Vec3, pull: Vec3, dt: number) {
+  const k = ease(dt, sensor.fused ? 0.025 : 0.07);
+  for (let i = 0; i < 3; i++) sensor.gravity[i] += (pull[i] - sensor.gravity[i]) * k;
   /* constant g: sideways motion must not distort the front/back tilt */
-  const quick = ease(dt, 0.04);
-  for (let i = 0; i < 2; i++) sensor.quickTilt[i] += (accel[i] / GRAVITY - sensor.quickTilt[i]) * quick;
+  const quick = ease(dt, sensor.fused ? 0.02 : 0.04);
+  for (let i = 0; i < 2; i++) sensor.quickTilt[i] += (pull[i] / GRAVITY - sensor.quickTilt[i]) * quick;
   const fade = Math.exp(-dt / 1.2);
   for (let i = 0; i < 2; i++) {
     sensor.gravityPeak[i] *= fade;
@@ -130,8 +141,8 @@ function hearsStomp(accel: Vec3, time: number) {
 function readTilt(dt: number, quiet: boolean) {
   const axes = boardAxes();
   const tilt = tiltFromNeutral();
-  sensor.forward = -dot2(tilt, axes.forward);
-  sensor.left = -dot2(tilt, axes.left);
+  sensor.forward = smoothForward.feed(-dot2(tilt, axes.forward), dt);
+  sensor.left = smoothLeft.feed(-dot2(tilt, axes.left), dt);
   /* the centre re-tunes itself while the phone is nearly level, so it need not be held perfectly */
   if (app.mode === 'run' && app.run.phase === 'roll' && quiet && Math.hypot(sensor.forward, sensor.left) < 0.08) {
     sensor.neutral[0] += (tilt[0] * dt) / 4;
@@ -150,7 +161,7 @@ function readFeet(moving: Vec2, dt: number, time: number) {
   const steady = sensor.gyro ? spinOffset.remove(sideways, dt) : sideways;
   const slide = rejectSpin(slideDetector.feed(steady * gain('slide'), dt, time));
   const sincePop = time - sensor.lastPop;
-  const forward = (quickForward() - (sensor.gyro ? spinOffset.centripetal : 0)) * gain('tilt');
+  const forward = (quickForward() - (sensor.gyro && !sensor.fused ? spinOffset.centripetal : 0)) * gain('tilt');
 
   if (sensor.gyro) {
     if (!sensor.press && !sensor.window && (sensor.spinPeak < 0.7 || sincePop < 0.9))

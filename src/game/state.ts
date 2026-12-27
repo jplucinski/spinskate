@@ -55,6 +55,8 @@ export interface Run {
   y: number;
   z: number;
   speedY: number;
+  /** sideways acceleration */
+  accelY: number;
   speedZ: number;
   /** where the steering is heading */
   targetY: number;
@@ -120,7 +122,10 @@ export interface Run {
   slideYaw: number;
   /** the point of the board that lies on the edge in a grind, and how much of it is there yet, 0-1 */
   contact: { x: number; h: number; share: number };
-  lift: number | null;
+  /** what is left of the jump between two phases of the ride; springs back to zero */
+  settle: { phase: string; time: number; shown: number[]; off: number[]; speed: number[] };
+  /** the deck leaning over its wheels, radians */
+  lean: number;
 }
 
 function createRun(index: number): Run {
@@ -134,6 +139,7 @@ function createRun(index: number): Run {
     y: 0,
     z: 0,
     speedY: 0,
+    accelY: 0,
     speedZ: 0,
     targetY: 0,
     trick: null,
@@ -182,7 +188,8 @@ function createRun(index: number): Run {
     impact: { time: 9, power: 0 },
     slideYaw: 0,
     contact: { x: 0, h: 0, share: 0 },
-    lift: null,
+    settle: { phase: '', time: 0, shown: [0, 0, 0, 0], off: [0, 0, 0, 0], speed: [0, 0, 0, 0] },
+    lean: 0,
   };
 }
 

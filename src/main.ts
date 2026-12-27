@@ -21,8 +21,8 @@ const MAX_STEP = 0.05;
 function followRider(dt: number) {
   const g = app.run;
   const away = g.x - g.cameraX;
-  /* after a slam the rider gets up further on: glide there */
-  const gliding = g.phase === 'bail' || (g.sinceLanding < 0.6 && away > 1);
+  /* after a slam the rider gets up in front of the obstacle: glide back there */
+  const gliding = g.phase === 'bail' || (g.sinceLanding < 1 && Math.abs(away) > 1);
   g.cameraX = Math.abs(away) > 0.02 ? lerp(g.cameraX, g.x, ease(dt, 1 / (gliding ? 7 : 22))) : g.x;
   g.cameraZ = lerp(g.cameraZ, pavement(g.cameraX), ease(dt, 1 / 6));
 }

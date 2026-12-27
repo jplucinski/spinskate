@@ -49,6 +49,8 @@ export const sensor = {
   sign: 1,
   time: 0,
 
+  /** the phone tells gravity and movement apart by itself */
+  fused: false,
   gravity: [0, 0, GRAVITY] as Vec3,
   /** strongest recent gravity on the two flat axes; tells which way the page was turned */
   gravityPeak: [0, 0] as Vec2,
