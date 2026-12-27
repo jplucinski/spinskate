@@ -4,7 +4,7 @@ import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
-import { isSolid, laneAt, type Obstacle, SIDE_LINE, TABLE_EDGE } from './course';
+import { farSide, isSmallGap, isSolid, laneAt, type Obstacle, SIDE_LINE, stepsOf, TABLE_EDGE } from './course';
 import {
   app,
   hillAt,
@@ -17,7 +17,7 @@ import {
   TO_SIDE,
   type Trick,
 } from './state';
-import { grindFor, nameFrom, type Side, tableGrindFor, trickFor } from './tricks';
+import { grindFor, nameFrom, type Side, trickFor } from './tricks';
 
 const FALL = 13;
 
@@ -136,7 +136,7 @@ function underRotated(t: Trick | null) {
   const spin = t.scoop ? turned(t, t.spinTime) : 1;
   const least = Math.min(flip, spin);
   t.slow = least < 0.97 ? (flip <= spin ? 'Flick faster' : 'Spin faster') : '';
-  return least < 0.85 ? t.slow : '';
+  return least < 0.72 ? t.slow : '';
 }
 
 /** What the rotation feels like: a tick on every half turn, then the catch, back foot and front foot. */
@@ -196,6 +196,12 @@ function completeTask(o: Obstacle | null) {
   taskBonus();
 }
 
+/** Over a gap, and not close enough to its far end to make it. */
+const isInGap = (o: Obstacle) => {
+  const { x } = app.run;
+  return o.kind === 'gap' && x > o.x + 0.25 && x < o.end - 0.7;
+};
+
 /** The trick is over: back on the ground, or locked into a grind. */
 function landTrick(onGround: boolean) {
   const g = app.run;
@@ -232,7 +238,8 @@ function landTrick(onGround: boolean) {
   }
   g.crest = 0;
   addToCombo(t.name, t.points * quality, detail, onGround && quality > 1 ? 'clean' : 'plain');
-  for (const o of g.obstacles) if (o.want === t.name && o.x > g.popX - 0.5 && o.x < g.x + 1) completeTask(o);
+  for (const o of g.obstacles)
+    if (o.want === t.name && o.x > g.popX - 0.5 && o.x < g.x + 1 && !isInGap(o)) completeTask(o);
 }
 
 /** Where to try an obstacle again: far enough to steer and to wind up, but behind the one before it. */
@@ -415,6 +422,7 @@ function slam(dt: number) {
   g.speedY = 0;
   g.drop = null;
   g.grindOn = null;
+  g.steps = null;
   g.stompWait = 0;
   g.botPoppedAt = null;
   g.z = pavement(g.x);
@@ -450,16 +458,24 @@ function fly(dt: number, previousX: number, o?: Obstacle) {
 
   if (o && isSolid(o) && g.z <= o.base + o.height && previousX < o.end - 0.1) {
     const top = o.base + o.height;
-    if (g.speedZ < 0 && g.z > top - 0.24 && o.kind !== 'box') {
+    if (g.speedZ < 0 && g.z > top - 0.34 && o.kind !== 'box') {
       const why = underRotated(g.trick);
       if (why) return bail(why, o);
       lockIn(o, top);
-    } else if (g.z < top - 0.14 && o.kind !== 'curb')
+    } else if (g.z < top - 0.24 && o.kind !== 'curb')
       return bail(o.kind === 'box' ? 'Pop earlier' : 'Pop onto it earlier', o);
   }
   const ground = pavement(g.x);
   if (g.phase === 'air' && g.z <= ground && g.speedZ < 0) {
-    if (o && !isSolid(o) && g.x < o.end - 0.3) return bail('Too short', o);
+    if (o?.kind === 'stairs' && g.x < o.end - 0.3) {
+      const why = underRotated(g.trick);
+      if (why) return bail(why, o);
+      /* came down on the steps: roll down the rest */
+      g.trick = null;
+      g.phase = 'roll';
+      return rollDown(o);
+    }
+    if (o && isInGap(o) && !isSmallGap(o)) return bail('Too short', o);
     return touchDown(dt, ground, o);
   }
   return true;
@@ -495,8 +511,10 @@ function touchDown(dt: number, ground: number, o?: Obstacle) {
   if (g.drop && !g.stomp) {
     g.stompWait += dt;
     g.speedZ = -0.01;
-    if (g.stompWait > 0.3) bail('Stomp the landing', g.drop);
-    return false;
+    if (g.stompWait < 0.4) return false;
+    if (stepsOf(g.drop) > 5) return bail('Stomp the landing', g.drop);
+    /* a few steps can be landed without it, just not nicely */
+    if (g.trick) g.trick.slow = 'Stomp the landing';
   }
   g.impact = { time: 0, power: g.drop ? 1 : 0.55 };
   if (g.drop) {
@@ -525,9 +543,8 @@ function grind(dt: number) {
   if (!o) return true;
   const { forward, left } = sensor;
   g.tiltedTime = Math.hypot(forward, left) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
-  if (g.tiltedTime > 0.45) return bail('Too much tilt', o);
-  const onTable = o.kind === 'table';
-  if (onTable && !g.lane) {
+  if (g.tiltedTime > 0.8) return bail('Too much tilt', o);
+  if (o.kind === 'table' && !g.lane) {
     if (balance(dt, 0.3) && g.manual?.name === o.want && g.manualTime > 0.75) completeTask(o);
     return rollOff(o);
   }
@@ -537,11 +554,8 @@ function grind(dt: number) {
   const [stay, enter] = [0.19 / gain('tilt'), 0.27 / gain('tilt')];
   const axis = (v: number, held: number) =>
     v > (held > 0 ? stay : enter) ? 1 : v < -(held < 0 ? stay : enter) ? -1 : 0;
-  const lean = axis(left, poseLeft);
-  /* on a table a lean is always on the nose or the tail, whichever is lower */
-  const end = axis(forward, poseForward) || (onTable && lean ? poseForward || (forward < 0 ? -1 : 1) : 0);
-  const pose = `${end},${lean}`;
-  const named = (p: string) => (onTable ? tableGrindFor(p, app.stance, g.lane) : grindFor(p, app.stance));
+  const pose = `${axis(forward, poseForward)},${axis(left, poseLeft)}`;
+  const named = (p: string) => grindFor(p, farSide(o, g.lane), o.kind === 'rail');
   if (pose !== g.candidatePose) {
     g.candidatePose = pose;
     g.poseTime = 0;
@@ -583,11 +597,23 @@ function roll(dt: number, o?: Obstacle) {
   const g = app.run;
   const { forward, left } = sensor;
   g.sinceLanding += dt;
+  if (o?.kind === 'stairs') return rollDown(o);
+  if (g.steps) {
+    g.steps = null;
+    g.impact = { time: 0, power: 0.7 };
+    playSound('land');
+    playHaptic('land');
+  }
   g.z = pavement(g.x);
-  if (o && (isSolid(o) || (g.x > o.x + 0.25 && g.x < o.end - 0.3)))
-    return bail('Press the tail and flick before the obstacle', o);
+  if (o && isSmallGap(o)) {
+    if (g.rattled !== o) {
+      g.rattled = o;
+      playSound('land', 0.4);
+      playHaptic('land');
+    }
+  } else if (o && (isSolid(o) || isInGap(o))) return bail('Press the tail and flick before the obstacle', o);
   g.tiltedTime = Math.abs(left) > tiltLimit(0.72) || Math.abs(forward) > tiltLimit(0.8) ? g.tiltedTime + dt : 0;
-  if (g.tiltedTime > 0.5) return bail('Land flat');
+  if (g.tiltedTime > 0.9) return bail('Land flat');
 
   if (g.sinceLanding <= 0.45 || !balance(dt, 0.8)) {
     g.manual = null;
@@ -597,6 +623,31 @@ function roll(dt: number, o?: Obstacle) {
     return true;
   }
   g.flatTime = 0;
+  return true;
+}
+
+/** Firecracker: down the stairs without an ollie, the board slapping every step. A quick way past, so the stairs do not count as done. */
+function rollDown(o: Obstacle) {
+  const g = app.run;
+  if (g.steps !== o) {
+    g.steps = o;
+    g.drop = null;
+    g.stompWait = 0;
+    g.manual = null;
+    g.manualTime = 0;
+    g.lastStep = -1;
+    addToCombo('Firecracker', 100);
+  }
+  const down = clamp((g.x - o.x) / o.length, 0, 1);
+  g.z = o.base - o.height * down;
+  g.flatTime = 0;
+  g.tiltedTime = 0;
+  const n = Math.floor(down * stepsOf(o));
+  if (n !== g.lastStep) {
+    g.lastStep = n;
+    playSound('catch', 0.5);
+    playHaptic('grind');
+  }
   return true;
 }
 

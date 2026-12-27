@@ -1,6 +1,6 @@
 import { clamp, lerp } from '../core/math';
 import { type ObstacleKind, type ObstacleSpec, type Spot, STEP_LENGTH } from './spots';
-import type { Lane, Sign } from './tricks';
+import type { Lane, Side, Sign } from './tricks';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -78,6 +78,12 @@ export const SIDE_LINE = 1.05;
 export const TABLE_EDGE = 0.5;
 /** The lane nearest to this side position. */
 export const laneAt = (y: number): Lane => (y > TABLE_EDGE / 2 ? 1 : y < -TABLE_EDGE / 2 ? -1 : 0);
+/** The side of the edge or rail across from the rider: 1 = left. */
+export const farSide = (o: Obstacle, lane: Lane): Side => ((o.kind === 'table' ? -lane : o.side) || 1) as Side;
+
+/** Narrow enough for the wheels to rattle over. */
+export const isSmallGap = (o: { kind: ObstacleKind; length: number }) => o.kind === 'gap' && o.length <= 2.4;
+export const stepsOf = (o: { length: number }) => Math.round(o.length / STEP_LENGTH);
 export const isSolid = (o: { kind: ObstacleKind }) => o.kind === 'box' || isGrindable(o);
 
 function heightOf({ kind, length }: ObstacleSpec) {
@@ -150,7 +156,7 @@ export function pavementAt(obstacles: readonly Obstacle[], x: number) {
   for (const o of obstacles)
     if (o.kind === 'stairs' && x > o.x) {
       if (x < o.end) {
-        const steps = Math.round(o.length / STEP_LENGTH);
+        const steps = stepsOf(o);
         return o.base - (Math.ceil((x - o.x) / STEP_LENGTH) * o.height) / steps;
       }
       level = o.base - o.height;

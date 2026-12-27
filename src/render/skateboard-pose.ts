@@ -1,9 +1,10 @@
 import { clamp, ease, lerp, TAU } from '../core/math';
 import type { Vec3 } from '../core/vector';
-import type { Obstacle } from '../game/course';
+import { farSide, isSmallGap, type Obstacle } from '../game/course';
 import { turned } from '../game/rider';
+import { STEP_LENGTH } from '../game/spots';
 import { app, speedAt } from '../game/state';
-import { grindFor, tableGrindFor } from '../game/tricks';
+import { grindFor } from '../game/tricks';
 import { gain } from '../input/sensitivity';
 import { sensor, TWIST } from '../input/sensor';
 import { AXLE, FLAT_HALF, kick, PLY, RIDE_HEIGHT, SIZE, TRUCK_X } from './skateboard-size';
@@ -38,39 +39,25 @@ function contactIn(grind: string, on: Obstacle): [x: number, h: number] {
   if (grind.includes('slide')) return [0, -PLY];
   /* the axle sits on a rail; on an edge the inner wheels stand on top */
   const h = on.kind === 'rail' ? AXLE - 0.02 : -RIDE_HEIGHT;
-  if (grind === 'Nosegrind' || grind === 'Crooked') return [TRUCK_X, h];
+  if (grind === 'Nosegrind' || grind === 'Crooked' || grind === 'Overcrook') return [TRUCK_X, h];
   return [grind && grind !== '50-50' ? -TRUCK_X : 0, h];
 }
 
 /** How the board lies in one named grind. */
 function shapeOf(forward: number, left: number, on: Obstacle) {
-  const { stance, run } = app;
-  const table = on.kind === 'table';
-  const [grind] = (table ? tableGrindFor : grindFor)(`${forward},${left}`, stance, run.lane);
+  const [grind] = grindFor(`${forward},${left}`, farSide(on, app.run.lane), on.kind === 'rail');
   const [x, h] = contactIn(grind, on);
   const sliding = grind.includes('slide') ? 1 : 0;
-  const over = table ? -run.lane : on.over;
-  let turn = 0;
-  /* on an edge the nose or the tail lies on top and the rest of the board hangs off */
-  if (over && grind === 'Noseslide') turn = 1.5 * over;
-  else if (over && grind === 'Tailslide') turn = -1.5 * over;
-  else if (sliding) turn = 1.5 * left;
-  else if (grind === 'Crooked') turn = 0.45 * stance;
-  else if (grind === 'Smith' || grind === 'Salad' || grind === 'Suski') turn = -0.4 * stance;
+  /* the nose turns to the side the phone leans to */
+  const turn = left * (sliding ? 1.5 : 0.42);
   return [x, h, turn, sliding];
 }
 
 /** The named grinds are only points on a map: any tilt in between puts the board in between. */
 function grindShape(on: Obstacle) {
-  const g = app.run;
   const full = 0.3 / gain('tilt');
   const left = clamp(sensor.left / full, -1, 1);
-  let forward = clamp(sensor.forward / full, -1, 1);
-  if (on.kind === 'table') {
-    /* a lean is always on the nose or the tail there */
-    const end = Number((g.pose ?? '0').split(',')[0]) || (forward < 0 ? -1 : 1);
-    forward = end * Math.max(forward * end, Math.abs(left) * 0.8);
-  }
+  const forward = clamp(sensor.forward / full, -1, 1);
   const [f, l] = [Math.sign(forward), Math.sign(left)];
   const [a, b] = [Math.abs(forward), Math.abs(left)];
   const corners: [number, number[]][] = [
@@ -82,9 +69,11 @@ function grindShape(on: Obstacle) {
   return [0, 1, 2, 3].map((i) => corners.reduce((sum, [weight, shape]) => sum + weight * shape[i], 0));
 }
 
-/** Gaps between the paving slabs, felt first by the front wheels and then by the back ones. */
+/** Joints between the paving slabs and holes small enough to roll over, felt first by the front wheels and then by the back ones. */
 function joint(x: number) {
   const d = Math.abs(x / 2.5 - Math.round(x / 2.5)) * 2.5;
+  const crack = app.run.obstacles.find((o) => isSmallGap(o) && x > o.x && x < o.end);
+  if (crack) return -0.08 * Math.min(1, Math.min(x - crack.x, crack.end - x) / 0.2);
   return 0.016 * Math.max(0, 1 - (d / 0.16) ** 2);
 }
 
@@ -110,7 +99,7 @@ function settle(phase: string, target: number[], dt: number) {
     s.speed = [0, 0, 0, 0];
     s.phase = phase;
   }
-  const inAir = phase !== 'roll' && phase !== 'grind';
+  const inAir = phase === 'pop' || phase === 'wait' || phase === 'trick' || phase === 'bail';
   const [stiff, damping] = inAir ? [42, 1] : [30, 0.62];
   /* in small steps, a stiff spring blows up in big ones */
   for (let left = dt; left > 1e-6; left -= 0.005) {
@@ -197,7 +186,11 @@ export function boardPose(): BoardPose {
   } else if (g.phase !== 'bail') {
     pitch = -lifted(pitchTilt);
     lean = clamp(-rollTilt * 0.5 - g.accelY * 0.012, -0.3, 0.3);
-    if (g.phase === 'roll') {
+    if (g.steps) {
+      /* down the edges of the steps, the tail slapping every one of them */
+      pitch = -Math.atan2(g.steps.height, g.steps.length) * 0.85;
+      bump = 0.05 * Math.abs(Math.sin(((g.x - g.steps.x) / STEP_LENGTH) * Math.PI));
+    } else if (g.phase === 'roll') {
       turn = Math.atan2(g.speedY, speedAt(g.x)) * 1.2;
       const [front, back] = [joint(g.x + TRUCK_X * SIZE), joint(g.x - TRUCK_X * SIZE)];
       pitch += (front - back) / (2 * TRUCK_X * SIZE);
@@ -220,17 +213,18 @@ export function boardPose(): BoardPose {
   }
 
   /* the point the board stands on: the edge in a grind, the lowest axle on the ground */
+  const end = g.steps ? 0 : -Math.sign(pitch) * TRUCK_X;
   if (onWheels) {
-    c.x = -Math.sign(pitch) * TRUCK_X * onTwo;
+    c.x = end * onTwo;
     c.h = -RIDE_HEIGHT;
   }
   c.share = on || onWheels ? (onWheels ? 1 : lerp(c.share, 1, ease(dt, 0.05))) : lerp(c.share, 0, ease(dt, 0.05));
-  const standing = rotation(pitch, roll, yaw)(onWheels ? -Math.sign(pitch) * TRUCK_X : c.x, 0, c.h);
+  const standing = rotation(pitch, roll, yaw)(onWheels ? end : c.x, 0, c.h);
   const free = g.phase === 'bail' ? 0.12 : RIDE_HEIGHT * SIZE;
   const height = z + bump + (on || onWheels ? -standing[2] : free);
 
   const shown = settle(
-    popping ? 'pop' : g.phase === 'air' ? (t?.waiting ? 'wait' : 'trick') : g.phase,
+    popping ? 'pop' : g.phase === 'air' ? (t?.waiting ? 'wait' : 'trick') : g.steps ? 'steps' : g.phase,
     [pitch, roll, yaw, height],
     dt,
   );

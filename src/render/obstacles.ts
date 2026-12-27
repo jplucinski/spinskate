@@ -2,7 +2,7 @@ import { CREAM, mix } from '../core/color';
 import { lerp } from '../core/math';
 import type { Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
-import { type Obstacle, TABLE_EDGE } from '../game/course';
+import { isSmallGap, type Obstacle, TABLE_EDGE } from '../game/course';
 import { type City, type Palette, STEP_LENGTH } from '../game/spots';
 import { app, speedAt } from '../game/state';
 import { fitsLane, type Lane } from '../game/tricks';
@@ -20,7 +20,7 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
   pen.heavy = true;
   switch (o.kind) {
     case 'gap':
-      polygon(floor(o.x, o.end, -HALF_ROAD, HALF_ROAD, o.base), '#141210');
+      polygon(floor(o.x, o.end, -HALF_ROAD, HALF_ROAD, o.base), isSmallGap(o) ? mix(palette.wallB, -0.45) : '#141210');
       polygon(floor(o.x, o.end, HALF_ROAD, 1.25, o.base), mix(palette.wallB, -0.25));
       break;
     case 'stairs':
@@ -91,7 +91,7 @@ export function drawRunUp(o: Obstacle, palette: Palette, from: number, to: numbe
   }
   if (o.side) return lane(o.y, color);
   if (o.kind === 'table') {
-    for (const l of [1, 0, -1] as Lane[]) lane(l * TABLE_EDGE, fitsLane(o.want, l, app.stance) ? palette.mark : color);
+    for (const l of [1, 0, -1] as Lane[]) lane(l * TABLE_EDGE, fitsLane(o.want, l) ? palette.mark : color);
     return;
   }
   for (let i = 0; i < 4; i++) {

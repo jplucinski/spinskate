@@ -4,7 +4,7 @@ import { currentGoal, directionName, reachableTrick } from '../game/coach';
 import { laneAt, type Obstacle } from '../game/course';
 import { comboPoints } from '../game/rider';
 import { app, chosenSide, nextObstacle, sidesAhead } from '../game/state';
-import { fitsLane, type Gesture, laneFor } from '../game/tricks';
+import { fitsLane, type Gesture, isManual } from '../game/tricks';
 import { sensor } from '../input/sensor';
 import { $, formatScore } from './dom';
 import { pop, shake } from './motion';
@@ -67,12 +67,10 @@ function currentHint(): [title: string, detail: string] {
   if (!want || !goal) return [g.training ? 'All done' : 'Finish', ''];
   if (goal.kind === 'pose') return [want, goal.forward || goal.left ? 'hold the tilt' : 'hold it flat'];
   const o = nextObstacle();
-  if (o?.kind === 'table' && !fitsLane(want, laneAt(g.targetY), app.stance)) {
-    const lane = laneFor(want, app.stance);
-    return [
-      `Steer ${lane ? directionName(lane) : 'to the middle'}`,
-      `${lane ? 'table edge' : 'of the table'}, then ${want}`,
-    ];
+  if (o?.kind === 'table' && !fitsLane(want, laneAt(g.targetY))) {
+    return isManual(want)
+      ? ['Steer to the middle', `of the table, then ${want}`]
+      : ['Steer left or right', `to an edge of the table, then ${want}`];
   }
   if (goal.toGrind) return [`Ollie to ${grindPlace(o)}`, `then ${want}`];
   const stomp = o?.kind === 'stairs' ? ', then stomp' : '';

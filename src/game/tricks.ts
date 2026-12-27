@@ -4,7 +4,7 @@ export type Stance = 1 | -1;
 /** Direction along one axis. */
 export type Sign = -1 | 0 | 1;
 
-/** 1 = popped off the tail, -1 = off the nose (nollie). */
+/** 1 = popped off the tail, -1 = off the nose (nollie). Also 1 = left, -1 = right. */
 export type Side = 1 | -1;
 
 type Entry<N extends string = string> = readonly [name: N, points: number];
@@ -36,25 +36,35 @@ const DEEP = {
   '1,-1': ['360 inward heel', 1100],
 } as const satisfies Record<string, Entry>;
 
-/** Key: "ball forward,ball left". The ball rolls to the low side of the tilt. */
+/**
+ * Key: "forward,over": which end of the board is pressed, and whether the nose points over the obstacle (1) or away from it (-1).
+ * With one end pressed the board stands on that truck at an angle; without, it lies across.
+ */
 const GRINDS = {
   '0,0': ['50-50', 150],
   '1,0': ['Nosegrind', 300],
   '-1,0': ['5-0', 250],
-  '0,1': ['Boardslide', 250],
-  '0,-1': ['Lipslide', 300],
-  '1,1': ['Noseslide', 350],
-  '1,-1': ['Crooked', 400],
-  '-1,1': ['Tailslide', 400],
-  '-1,-1': ['Smith', 400],
+  '1,1': ['Crooked', 400],
+  '1,-1': ['Overcrook', 450],
+  '-1,1': ['Salad', 450],
+  '-1,-1': ['Suski', 400],
 } as const satisfies Record<string, Entry>;
 
-/** What the edge of a table adds. The nose turned over the table is a salad, turned away from it a suski. */
-const TABLE = { Salad: 450, Suski: 450 } as const;
+/** Across a ledge, a curb or a table: the end that lies on top slides. */
+const EDGE_SLIDES = {
+  '0,1': ['Noseslide', 350],
+  '0,-1': ['Tailslide', 400],
+} as const satisfies Record<string, Entry>;
+
+/** Across a rail: the front truck went over it, or the back one. */
+const RAIL_SLIDES = {
+  '0,1': ['Boardslide', 250],
+  '0,-1': ['Lipslide', 300],
+} as const satisfies Record<string, Entry>;
 
 type NameIn<T extends Record<string, Entry>> = T[keyof T][0];
 type RegularTrick = NameIn<typeof AIR> | NameIn<typeof DEEP>;
-export type GrindName = NameIn<typeof GRINDS> | keyof typeof TABLE;
+export type GrindName = NameIn<typeof GRINDS> | NameIn<typeof EDGE_SLIDES> | NameIn<typeof RAIL_SLIDES>;
 export type ManualName = 'Manual' | 'Nose manual';
 
 /** Across a table: 1 = left edge, 0 = the middle, -1 = right edge. */
@@ -66,11 +76,14 @@ const keyOf = (t: Record<string, Entry>, name: string) => Object.keys(t).find((k
 const pair = (key: string) => key.split(',').map(Number) as [Sign, Sign];
 
 export const isManual = (name: string): name is ManualName => name === 'Manual' || name === 'Nose manual';
-export const isGrind = (name: string): name is GrindName => keyOf(GRINDS, name) !== undefined || name in TABLE;
+const grindKey = (name: string) => keyOf(GRINDS, name) ?? keyOf(EDGE_SLIDES, name) ?? keyOf(RAIL_SLIDES, name);
+export const isGrind = (name: string): name is GrindName => grindKey(name) !== undefined;
 /** Held with a tilt after an ollie onto something, unlike a trick in the air. */
 export const isHeld = (name: string) => isGrind(name) || isManual(name);
 export const flipTricks: readonly RegularTrick[] = [...Object.values(AIR), ...Object.values(DEEP)].map(([n]) => n);
-export const grindNames: readonly GrindName[] = Object.values(GRINDS).map(([n]) => n);
+/** Everything that can be done on a rail, or on an edge. */
+export const grindsOn = (rail: boolean): GrindName[] =>
+  [...Object.values(GRINDS), ...Object.values(rail ? RAIL_SLIDES : EDGE_SLIDES)].map(([n]) => n);
 
 /** What the phone has to do for a trick. Scoop and flip are already mirrored for the stance. */
 export interface Gesture {
@@ -101,35 +114,29 @@ export function trickFor(scoop: number, flip: number, deep: boolean, stance: Sta
   return (deep && table(DEEP)[key]) || table(AIR)[key];
 }
 
-/** The grind made by a pose of the phone, "forward,left". */
-export function grindFor(pose: string, stance: Stance): Entry {
+/**
+ * The grind made by a pose of the phone, "forward,left". `far` is the side of the edge or rail across from the rider (1 = left):
+ * the name follows from how the board lies on the obstacle, so it is the same for regular and goofy.
+ */
+export function grindFor(pose: string, far: Side, rail: boolean): Entry<GrindName> {
   const [forward, left] = pose.split(',');
-  return table(GRINDS)[`${forward},${+left * stance}`];
+  const key = `${forward},${+left * far}`;
+  return (table(GRINDS)[key] ?? table(rail ? RAIL_SLIDES : EDGE_SLIDES)[key]) as Entry<GrindName>;
 }
 
-/** The same on an edge of a table, where leaning to a side always picks the nose or the tail. */
-export function tableGrindFor(pose: string, stance: Stance, lane: Lane): Entry<GrindName> {
-  const [name, points] = grindFor(pose, stance);
-  if (name !== 'Smith') return [name as GrindName, points];
-  const onTable = lane === stance ? 'Salad' : 'Suski';
-  return [onTable, TABLE[onTable]];
-}
-
-/** Where on a table a trick is done. Most grinds work on both edges; those are asked for from the side where the toes point at the table. */
-export const laneFor = (name: string, stance: Stance): Lane =>
-  isManual(name) ? 0 : name === 'Suski' ? (-stance as Lane) : stance;
+/** Where on a table a trick is done. Grinds work on both edges; they are asked for from the side where the toes point at the table. */
+export const laneFor = (name: string, stance: Stance): Lane => (isManual(name) ? 0 : stance);
 
 /** Can this be done in this lane? */
-export const fitsLane = (name: string, lane: Lane, stance: Stance) =>
-  name in TABLE || isManual(name) ? laneFor(name, stance) === lane : lane !== 0;
+export const fitsLane = (name: string, lane: Lane) => isManual(name) === !lane;
 
 /** The pose of the phone that makes a grind or a manual. */
-export function poseFor(name: string, stance: Stance): [forward: Sign, left: Sign] {
+export function poseFor(name: string, far: Side): [forward: Sign, left: Sign] {
   if (isManual(name)) return [name === 'Manual' ? -1 : 1, 0];
-  const key = keyOf(GRINDS, name in TABLE ? 'Smith' : name);
+  const key = grindKey(name);
   if (!key) throw new Error(`Unknown grind: ${name}`);
-  const [forward, left] = pair(key);
-  return [forward, (left * stance) as Sign];
+  const [forward, over] = pair(key);
+  return [forward, (over * far) as Sign];
 }
 
 /** "Kickflip" off the nose is a "Nollie kickflip". */

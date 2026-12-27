@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { on, type Tone } from '../../src/core/events';
 import { viewport } from '../../src/core/viewport';
-import { isGrindable, laneAt, type Obstacle } from '../../src/game/course';
+import { farSide, isGrindable, laneAt, type Obstacle } from '../../src/game/course';
 import { step } from '../../src/game/rider';
 import { app, nextObstacle, pavement, sidesAhead, speedAt, startRun, TO_SIDE, wantedTrick } from '../../src/game/state';
 import { type Gesture, gestureFor, laneFor, poseFor, type Stance } from '../../src/game/tricks';
@@ -180,7 +180,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
       }
       if (g.phase === 'grind') {
         phone.crooked = 0;
-        const [forward, left] = poseFor(o.want, app.stance);
+        const [forward, left] = poseFor(o.want, farSide(o, laneAt(g.y)));
         phone.targetForward = forward * 0.4;
         phone.targetLeft = left * 0.4;
       } else if (g.phase === 'roll' && away > 0 && away < 1.15) {

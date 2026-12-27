@@ -31,11 +31,9 @@ const STEER = {
   slideLeast: 0.25,
   slide: 3.6,
   /** turns up to `free` do nothing, from `full` on the board moves sideways at `speed` m/s */
-  free: 3 * DEG,
-  full: 25 * DEG,
-  speed: 2.4,
-  /** rad/s; faster is a shuvit */
-  spin: 2.8,
+  free: 2.5 * DEG,
+  full: 14 * DEG,
+  speed: 3,
 };
 
 interface MotionSample {
@@ -199,18 +197,16 @@ const steerTo = (y: number) => {
   app.run.targetY = clamp(y, -STEER.edge, STEER.edge);
 };
 
-/** The phone held turned to a side works like a handlebar. A quick spin is a shuvit and does not steer. */
+/** The phone held turned to a side works like a handlebar, however quickly it is turned: a shuvit needs the tail pressed. */
 function steerByTurning(dt: number) {
   const { phase, sinceLanding, targetY } = app.run;
-  const steering =
-    ((phase === 'roll' && sinceLanding > 0.5) || onCurb()) &&
-    !sensor.press &&
-    !sensor.window &&
-    sensor.spinPeak < STEER.spin;
-  sensor.headingBase += (sensor.yaw - sensor.headingBase) * ease(dt, steering ? 6 : 0.12);
-  if (!steering) return;
+  const steering = ((phase === 'roll' && sinceLanding > 0.5) || onCurb()) && !sensor.press && !sensor.window;
   const turn = sensor.yaw - sensor.headingBase;
-  const strength = clamp((Math.abs(turn) - STEER.free) / (STEER.full - STEER.free), 0, 1);
+  /* straight ahead follows the hand slowly, and hardly at all while turned, or straightening up would steer back */
+  sensor.headingBase += turn * ease(dt, steering ? (Math.abs(turn) < STEER.free ? 3 : 14) : 0.12);
+  if (!steering) return;
+  /* gentle at first, so that a trembling hand hardly shows */
+  const strength = clamp((Math.abs(turn) - STEER.free) / (STEER.full - STEER.free), 0, 1) ** 1.5;
   if (strength) steerTo(targetY + Math.sign(turn) * strength * STEER.speed * dt);
 }
 

@@ -64,3 +64,22 @@ it.each([1, -1])('holding the phone turned steers to that side (%i)', (side) => 
 it('rolls straight when the phone only trembles', () => {
   expect(Math.abs(roll(5, new PhoneSimulator(), (t) => 3 * Math.sin(t * 5)))).toBeLessThan(0.1);
 });
+
+it.each([1, -1])('a small turn is enough (%i)', (side) => {
+  const phone = new PhoneSimulator();
+  roll(1, phone);
+  expect(roll(1, phone, (t) => side * 12 * Math.min(1, t / 0.3)) * side).toBeGreaterThan(0.6);
+});
+
+it.each([1, -1])('a quick turn steers at once (%i)', (side) => {
+  const phone = new PhoneSimulator();
+  roll(1, phone);
+  expect(roll(0.8, phone, (t) => side * 25 * Math.min(1, t / 0.08)) * side).toBeGreaterThan(0.7);
+});
+
+it.each([1, -1])('straightening the phone does not steer back (%i)', (side) => {
+  const phone = new PhoneSimulator();
+  roll(1, phone);
+  const there = roll(0.8, phone, (t) => side * 15 * Math.max(0, Math.min(1, t / 0.2, (0.7 - t) / 0.2))) * side;
+  expect(roll(1.5, phone) * side).toBeGreaterThan(there - 0.05);
+});

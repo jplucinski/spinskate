@@ -18,7 +18,7 @@ It helps to turn on rotation lock on the phone.
 
 ## Controls
 
-The table is for regular, left foot forward. Goofy is the mirror image: swap left and right for flips, shuvits, grinds and slides. Steering stays the same.
+The table is for regular, left foot forward. Goofy is the mirror image: swap left and right for flips and shuvits. Steering, grinds and slides stay the same.
 
 | Phone movement                                                    | Result                                                      |
 | ----------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -33,8 +33,10 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Hold a tilt while rolling                                         | Manual                                                      |
 | Slide sideways while rolling, or hold the phone turned            | Steer                                                       |
 | Back to flat                                                      | Land                                                        |
-| Quick down-up, or a knock on the phone                            | Stomp the landing, required off stairs                      |
+| Quick down-up, or a knock on the phone                            | Stomp the landing, required off big stairs                  |
 | Phone upright                                                     | Pause                                                       |
+
+Small gaps can be rolled over, and stairs can be rolled down as a firecracker. Both are quick ways past that do not count as done.
 
 After a slam you get up in front of the same obstacle and try it again.
 
@@ -43,6 +45,16 @@ The board turns as fast as you flick or spin. A slow flick lands sketchy, and on
 ### Ledges and rails on the sides
 
 Between the main obstacles, a ledge and a rail stand along the sides of the pavement. Steer to one and ollie onto it: any grind or slide there gives the bonus. Roll past in the middle and nothing happens.
+
+### Grinds and slides
+
+The name follows from how the board lies. Press one end to choose the truck, lean to choose where the nose points: over the obstacle or away from it.
+
+| Pressed | Held flat | Nose over the obstacle          | Nose away from it             |
+| ------- | --------- | ------------------------------- | ----------------------------- |
+| Nose    | Nosegrind | Crooked                         | Overcrook                     |
+| Tail    | 5-0       | Salad                           | Suski                         |
+| Neither | 50-50     | Noseslide, on a rail boardslide | Tailslide, on a rail lipslide |
 
 ### Curbs
 
@@ -53,7 +65,7 @@ Low curbs take slappies: turn into one, without an ollie, and the trucks slap up
 The LA spots have picnic tables with three lanes. Steer to one before you pop; red arrows show where the trick asked for works.
 
 - Middle: only a manual or a nose manual.
-- Left and right edge: nosegrind, 5-0, crooked, noseslide, tailslide, salad and suski, or a 50-50 when held flat. The poses are the same as on other ledges. Tail down with a lean to the toe side is a salad on one edge and a suski on the other, because the nose points over the table or away from it.
+- Left and right edge: any grind or slide. Every table is asked for one of them, but both edges work.
 
 ## Sensitivity
 

@@ -32,7 +32,7 @@ export interface Trick {
   caught: boolean;
   halfTurns: number;
   /** what was too slow, if anything */
-  slow: '' | 'Flick faster' | 'Spin faster';
+  slow: '' | 'Flick faster' | 'Spin faster' | 'Stomp the landing';
   stomped: boolean;
 }
 
@@ -124,6 +124,11 @@ export interface Run {
   contact: { x: number; h: number; share: number };
   /** what is left of the jump between two phases of the ride; springs back to zero */
   settle: { phase: string; time: number; shown: number[]; off: number[]; speed: number[] };
+  /** the stairs being rolled down without an ollie, and the step reached */
+  steps: Obstacle | null;
+  lastStep: number;
+  /** the last small gap rolled over */
+  rattled: Obstacle | null;
   /** the deck leaning over its wheels, radians */
   lean: number;
 }
@@ -189,6 +194,9 @@ function createRun(index: number): Run {
     slideYaw: 0,
     contact: { x: 0, h: 0, share: 0 },
     settle: { phase: '', time: 0, shown: [0, 0, 0, 0], off: [0, 0, 0, 0], speed: [0, 0, 0, 0] },
+    steps: null,
+    lastStep: -1,
+    rattled: null,
     lean: 0,
   };
 }

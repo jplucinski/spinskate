@@ -1,7 +1,7 @@
 import { sensor } from '../input/sensor';
-import { isGrindable, laneAt } from './course';
+import { farSide, isGrindable, laneAt } from './course';
 import { app, chosenSide, nextObstacle, sidesAhead, type Trick, wantedTrick } from './state';
-import { fitsLane, type Gesture, gestureFor, isManual, poseFor } from './tricks';
+import { fitsLane, type Gesture, gestureFor, poseFor } from './tricks';
 
 export const directionName = (v: number) => (v > 0 ? 'left' : v < 0 ? 'right' : 'straight');
 
@@ -30,9 +30,8 @@ export function reachableTrick() {
   const g = app.run;
   if (!want || g.phase === 'roll' || sidesAhead().length || nextObstacle()?.kind !== 'table') return want;
   const lane = laneAt(g.y);
-  if (fitsLane(want, lane, app.stance)) return want;
-  if (!lane) return 'Manual';
-  return isManual(want) ? '5-0' : want === 'Salad' ? 'Suski' : 'Salad';
+  if (fitsLane(want, lane)) return want;
+  return lane ? '5-0' : 'Manual';
 }
 
 export function currentGoal(): Goal | null {
@@ -46,7 +45,7 @@ export function currentGoal(): Goal | null {
   const o = nextObstacle();
   const toGrind = !!o && isGrindable(o);
   if (toGrind && app.run.phase !== 'roll') {
-    const [forward, left] = poseFor(want, app.stance);
+    const [forward, left] = poseFor(want, farSide(o, laneAt(app.run.y)));
     return { kind: 'pose', forward, left };
   }
   return { kind: 'gesture', gesture: gestureFor(toGrind ? 'Ollie' : want, app.stance), toGrind };

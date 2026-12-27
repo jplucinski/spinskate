@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { flipTricks, gestureFor, grindFor, grindNames, nameFrom, poseFor, trickFor } from '../../src/game/tricks';
+import { SPOTS } from '../../src/game/spots';
+import { flipTricks, gestureFor, grindFor, grindsOn, nameFrom, poseFor, trickFor } from '../../src/game/tricks';
 
 describe('tricks', () => {
   it.each(flipTricks)('%s: the gesture shown makes the trick asked for, in both stances', (name) => {
@@ -9,8 +10,15 @@ describe('tricks', () => {
     }
   });
 
-  it.each(grindNames)('%s: the pose shown makes the grind asked for, in both stances', (name) => {
-    for (const stance of [1, -1] as const) expect(grindFor(poseFor(name, stance).join(), stance)[0]).toBe(name);
+  it.each([true, false])('the pose shown makes the grind asked for, on both sides (rail: %s)', (rail) => {
+    for (const name of grindsOn(rail))
+      for (const far of [1, -1] as const) expect(grindFor(poseFor(name, far).join(), far, rail)[0]).toBe(name);
+  });
+
+  it('are only asked for where they can be done', () => {
+    for (const { line } of SPOTS)
+      for (const o of line)
+        if (o.kind === 'rail' || o.kind === 'ledge') expect(grindsOn(o.kind === 'rail')).toContain(o.want);
   });
 
   it('mirrors left and right for goofy, but not the tail', () => {
