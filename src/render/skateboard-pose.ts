@@ -78,7 +78,7 @@ function joint(x: number) {
 }
 
 /** Rolling, a tail pressed lightly does not lift the nose yet: the weight has to pass the axle first. */
-const lifted = (tilt: number) => Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.05) * 1.2;
+const lifted = (tilt: number) => Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.15) * 1.7;
 
 /** To the nearest whole `turn`. */
 const wrap = (angle: number, turn: number) => angle - Math.round(angle / turn) * turn;

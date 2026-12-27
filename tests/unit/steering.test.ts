@@ -173,3 +173,46 @@ it('a phone left a bit askew after a shuvit does not steer the board away', () =
   roll(0.5, phone);
   expect(Math.abs(roll(5, phone, (t) => 7 * Math.min(1, t / 0.1)))).toBeLessThan(0.15);
 });
+
+describe('riding flat', () => {
+  /** Rolls for ten seconds with the hands doing something; returns what the game took for a trick. */
+  function ride(hands: (t: number, phone: PhoneSimulator) => void) {
+    const phone = new PhoneSimulator();
+    startRun(0);
+    resetPose();
+    roll(1, phone);
+    const start = time;
+    const seen = new Set<string>();
+    let furthest = 0;
+    while (time < start + 10) {
+      hands(time - start, phone);
+      furthest = Math.max(furthest, Math.abs(roll(FRAME / 2, phone)));
+      if (app.run.phase !== 'roll') seen.add(app.run.phase);
+      if (app.run.manual) seen.add('manual');
+    }
+    return { seen: [...seen], furthest };
+  }
+
+  it.each([1, -1])('hands that slowly sink or rise do not pop or start a manual (%i)', (way) => {
+    const { seen } = ride((t, phone) => {
+      phone.targetForward = (way * 0.4 * t) / 10;
+    });
+    expect(seen).toEqual([]);
+  });
+
+  it('carving from side to side with an unsteady hand only steers', () => {
+    const { seen, furthest } = ride((t, phone) => {
+      phone.targetLeft = 0.25 * Math.sin(t * 2.5);
+      phone.targetForward = 0.2 * Math.sin(t * 3.7);
+    });
+    expect(seen).toEqual([]);
+    expect(furthest).toBeGreaterThan(0.5);
+  });
+
+  it('a clear press still is a manual', () => {
+    const { seen } = ride((_, phone) => {
+      phone.targetForward = -0.38;
+    });
+    expect(seen).toEqual(['manual']);
+  });
+});

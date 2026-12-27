@@ -26,9 +26,13 @@ import { feedTuning } from './tuning';
 const LIMITS = {
   /** jolt along gravity that counts as a stomp, m/s² */
   stomp: 3,
-  press: 0.22,
+  /** below this the board lies flat; leaning into a turn tips the phone a little too, so then it takes more */
+  press: 0.25,
+  pressLeaning: 0.3,
   /** past level on the other side: the forward flick */
-  cross: 0.05,
+  cross: 0.08,
+  /** from the press to there, seconds; slower is a hand levelling out */
+  flickTime: 0.28,
   /** without a gyroscope: a slide this strong on the tail is a 360 */
   strongSlide: 0.45,
   flickWindow: 0.27,
@@ -154,11 +158,16 @@ function readTilt(dt: number, quiet: boolean) {
   const tilt = tiltFromNeutral();
   sensor.forward = smoothForward.feed(-dot2(tilt, axes.forward), dt);
   sensor.left = smoothLeft.feed(-dot2(tilt, axes.left), dt);
-  /* the centre re-tunes itself while the phone is nearly level, so it need not be held perfectly */
-  if (app.mode === 'run' && app.run.phase === 'roll' && quiet && Math.hypot(sensor.forward, sensor.left) < 0.08) {
-    sensor.neutral[0] += (tilt[0] * dt) / 4;
-    sensor.neutral[1] += (tilt[1] * dt) / 4;
-  }
+  if (app.mode !== 'run' || app.run.phase !== 'roll' || !quiet) return;
+  /* the centre re-tunes itself, so that hands which sink or rise during a ride do not end up on the tail or the nose */
+  const recentre = (axis: Vec2, seconds: number) => {
+    const off = (dot2(tilt, axis) * dt) / seconds;
+    sensor.neutral[0] += axis[0] * off;
+    sensor.neutral[1] += axis[1] * off;
+  };
+  if (Math.abs(sensor.forward) < 0.2 / gain('tilt')) recentre(axes.forward, 2);
+  /* sideways only when nearly level: a longer lean is a turn */
+  if (Math.abs(sensor.left) < 0.06) recentre(axes.left, 4);
 }
 
 /**
@@ -289,7 +298,8 @@ function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
 /** The back foot: a press, then either a forward flick or a tap with a spin pops the board. */
 function readPress(forward: number, slide: Slide | null, dt: number, time: number) {
   const press = sensor.press;
-  const side = forward < -LIMITS.press ? 1 : forward > LIMITS.press + 0.05 ? -1 : 0;
+  const least = LIMITS.press + LIMITS.pressLeaning * Math.abs(sensor.left);
+  const side = forward < -least ? 1 : forward > least + 0.05 ? -1 : 0;
 
   if (press && sensor.gyro) trackTwist(press);
   if (press && slide) {
@@ -307,7 +317,11 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
 
   if (press) {
     const sinceSeen = time - press.lastSeen;
-    if (press.held >= (press.side > 0 ? 0.12 : 0.2) && sinceSeen < 0.4 && forward * press.side > LIMITS.cross) {
+    if (
+      press.held >= (press.side > 0 ? 0.12 : 0.2) &&
+      sinceSeen < LIMITS.flickTime &&
+      forward * press.side > LIMITS.cross
+    ) {
       const w = openWindow(press, time, LIMITS.flickWindow, clamp(1.3 - sinceSeen / 0.1, 0, 1));
       w.scoop = press.scoop;
       w.flip = sensor.gyro ? press.flip : 0;

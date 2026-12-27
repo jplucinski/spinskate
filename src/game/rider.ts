@@ -678,7 +678,9 @@ function rollDown(o: Obstacle) {
 function balance(dt: number, least: number) {
   const g = app.run;
   const { forward, left } = sensor;
-  if (Math.abs(forward) <= 0.25 / gain('tilt') || Math.abs(left) >= 0.3 / gain('tilt')) {
+  /* clearly more than riding flat, but once up it is easier to keep up; a lean is a turn */
+  const [tip, lean] = g.manual ? [0.22, 0.3] : [0.3, 0.2];
+  if (Math.abs(forward) <= tip / gain('tilt') || Math.abs(left) >= lean / gain('tilt')) {
     g.manual = null;
     g.manualTime = 0;
     return false;
