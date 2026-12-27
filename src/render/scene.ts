@@ -10,7 +10,7 @@ import { canvas, ctx } from './canvas';
 import { drawGauge } from './gauge';
 import { drawLot, LOT } from './houses';
 import { drawGrain, inked, pen } from './ink';
-import { drawCableCar, drawObstacle, HALF_ROAD } from './obstacles';
+import { drawCableCar, drawObstacle, drawRunUp, HALF_ROAD } from './obstacles';
 import { drawProfile } from './profile';
 import { fixedRandom } from './random';
 import { floor, line, polygon, polyline, sealed } from './shapes';
@@ -41,14 +41,22 @@ export function drawScene() {
   /** obstacles already behind the board cover it, so they come last */
   const passed: Obstacle[] = [];
   const obstacle = (o: Obstacle) => {
-    if (o.end < g.x - 0.3) passed.push(o);
+    /* seen from the right, what stands on that side is in front of the board */
+    const inFront = viewport.landscape && o.side < 0 && g.grindOn !== o && o.x < g.x + 1;
+    if (o.end < g.x - 0.3 || inFront) passed.push(o);
     else drawObstacle(o, palette, city);
   };
 
+  const all = [...g.obstacles, ...g.sides];
   if (g.heights) drawHill(from, to, obstacle);
   else drawStreet(from, to);
   drawFinishLine();
-  if (!g.heights) for (const o of [...g.obstacles].reverse()) if (o.end >= from && o.x <= to) obstacle(o);
+  if (!g.heights)
+    for (const o of all.sort((a, b) => b.x - a.x))
+      if (o.end >= from && o.x <= to) {
+        drawRunUp(o, palette, from, to);
+        obstacle(o);
+      }
 
   pen.plain = true;
   drawTrail();
@@ -193,6 +201,7 @@ function drawHill(from: number, to: number, obstacle: (o: Obstacle) => void) {
   const { landscape } = viewport;
   const g = app.run;
   const { palette, city } = g.spot;
+  const all = [...g.obstacles, ...g.sides];
   const first = Math.floor(from / SLICE);
   const last = Math.ceil(to / SLICE);
   const far = -45;
@@ -212,6 +221,7 @@ function drawHill(from: number, to: number, obstacle: (o: Obstacle) => void) {
     if (crossing && q > 7) for (let y = -1.3; y < 1.4; y += 0.65) strip(y, y + 0.3, mix(palette.road, -0.2));
     /* cable car tracks */
     for (const y of [2.2, 3]) line([q, y, 0.01], [end, y, 0.01], mix(palette.road, -0.5), landscape ? 2 : 1.5);
+    for (const o of all) if (o.x > q && o.x < q + 30) drawRunUp(o, palette, q, q + SLICE);
   };
   const houses = (k: number, side: 1 | -1) => {
     const q = k * SLICE;
@@ -220,7 +230,7 @@ function drawHill(from: number, to: number, obstacle: (o: Obstacle) => void) {
   const things = (k: number) => {
     const q = k * SLICE;
     if (g.cableCarX >= q && g.cableCarX < q + SLICE) drawCableCar(g.cableCarX);
-    for (const o of g.obstacles) if (o.x >= q && o.x < q + SLICE) obstacle(o);
+    for (const o of all) if (o.x >= q && o.x < q + SLICE) obstacle(o);
   };
 
   for (let k = last; k >= first - 3; k--) {
@@ -255,7 +265,7 @@ function drawTrail() {
     segment = [];
   };
   for (const p of path.slice(-140)) {
-    if (p) segment.push([p[0], p[2], p[1] + 0.03]);
+    if (p) segment.push([p[0], p[2], p[1] + 0.012]);
     else flush();
   }
   flush();

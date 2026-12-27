@@ -1,6 +1,6 @@
 import { emit } from '../core/events';
 import type { Vec3 } from '../core/vector';
-import { buildCourse, hillHeight, type Obstacle, pavementAt, speedOn } from './course';
+import { buildCourse, hillHeight, type Obstacle, pavementAt, SIDE_LINE, speedOn } from './course';
 import { SPOTS, type Spot } from './spots';
 import type { Lane, Side, Stance } from './tricks';
 
@@ -46,6 +46,7 @@ export interface Run {
   spot: Spot;
   index: number;
   obstacles: Obstacle[];
+  sides: Obstacle[];
   heights: number[] | null;
   length: number;
   phase: 'roll' | 'air' | 'grind' | 'bail';
@@ -117,8 +118,8 @@ export interface Run {
   /** the last touchdown: how long ago and how hard, 0-1 */
   impact: { time: number; power: number };
   slideYaw: number;
-  /** how far the board hangs off the edge of a table in a slide */
-  hangOff: number;
+  /** the point of the board that lies on the edge in a grind, and how much of it is there yet, 0-1 */
+  contact: { x: number; h: number; share: number };
   lift: number | null;
 }
 
@@ -180,7 +181,7 @@ function createRun(index: number): Run {
     ribbon: null,
     impact: { time: 9, power: 0 },
     slideYaw: 0,
-    hangOff: 0,
+    contact: { x: 0, h: 0, share: 0 },
     lift: null,
   };
 }
@@ -207,10 +208,28 @@ export const hillAt = (x: number) => hillHeight(app.run.heights, x);
 export const speedAt = (x: number) => speedOn(app.run.spot, app.run.heights, x);
 export const pavement = (x: number) => pavementAt(app.run.obstacles, x);
 export const obstacleAt = (x: number) => app.run.obstacles.find((o) => x >= o.x && x <= o.end);
+/** The ledge or rail on a side of the pavement that a board at `y` is in line with. */
+export const sideAt = (x: number, y: number) =>
+  app.run.sides.find((o) => x >= o.x && x <= o.end && Math.abs(y - o.y) < 0.35);
 export const nextObstacle = () => app.run.obstacles.find((o) => o.end > app.run.x);
+
+/** Closer to a side than this, the steering goes for what stands there. */
+export const TO_SIDE = SIDE_LINE * 0.6;
+
+/** The ledge and the rail on the sides, while they are what comes next. */
+export function sidesAhead(): Obstacle[] {
+  const g = app.run;
+  if (g.phase === 'grind') return g.grindOn?.side ? [g.grindOn] : [];
+  const next = nextObstacle()?.x ?? Number.POSITIVE_INFINITY;
+  return g.sides.filter((o) => o.x > g.x && o.x < next).slice(0, 2);
+}
+
+/** The one of them the board is steering for. */
+export const chosenSide = () => sidesAhead().find((o) => app.run.targetY * o.side > TO_SIDE);
 
 /** The trick being asked for right now. */
 export function wantedTrick(): string | undefined {
   const { training, spot } = app.run;
+  if (sidesAhead().length) return chosenSide() ? 'Ollie' : undefined;
   return training ? spot.training?.[training.step] : nextObstacle()?.want;
 }

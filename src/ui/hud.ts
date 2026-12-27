@@ -3,7 +3,7 @@ import { clamp } from '../core/math';
 import { currentGoal, directionName, reachableTrick } from '../game/coach';
 import { laneAt, type Obstacle } from '../game/course';
 import { comboPoints } from '../game/rider';
-import { app, nextObstacle } from '../game/state';
+import { app, chosenSide, nextObstacle, sidesAhead } from '../game/state';
 import { fitsLane, type Gesture, laneFor } from '../game/tricks';
 import { sensor } from '../input/sensor';
 import { $, formatScore } from './dom';
@@ -51,6 +51,14 @@ function grindPlace(o?: Obstacle) {
 function currentHint(): [title: string, detail: string] {
   const g = app.run;
   if (g.phase === 'air' && g.drop) return ['Stomp', 'quick down-up to land'];
+  const sides = sidesAhead();
+  if (sides.length) {
+    const chosen = chosenSide();
+    if (g.phase === 'grind') return ['Tilt', 'any grind or slide'];
+    if (chosen) return [`Ollie to ${grindPlace(chosen)}`, 'then any grind or slide'];
+    const [left, right] = sides.map(grindPlace);
+    return ['Extra points', `${left} on the left, ${right} on the right`];
+  }
   const want = reachableTrick();
   const goal = currentGoal();
   if (!want || !goal) return [g.training ? 'All done' : 'Finish', ''];

@@ -4,8 +4,8 @@ import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
-import { isSolid, laneAt, type Obstacle, TABLE_EDGE } from './course';
-import { app, hillAt, obstacleAt, pavement, type ScoredTrick, speedAt, type Trick } from './state';
+import { isSolid, laneAt, type Obstacle, SIDE_LINE, TABLE_EDGE } from './course';
+import { app, hillAt, obstacleAt, pavement, type ScoredTrick, sideAt, speedAt, TO_SIDE, type Trick } from './state';
 import { grindFor, nameFrom, type Side, tableGrindFor, trickFor } from './tricks';
 
 const FALL = 13;
@@ -278,7 +278,8 @@ export function step(dt: number) {
   g.x += speedAt(g.x) * dt;
   const o = obstacleAt(g.x);
   if (app.demo && g.drop && g.speedZ < 0) g.stomp = 1;
-  const upright = g.phase === 'air' ? fly(dt, previousX, o) : g.phase === 'grind' ? grind(dt) : roll(dt, o);
+  const upright =
+    g.phase === 'air' ? fly(dt, previousX, o ?? sideAt(g.x, g.y)) : g.phase === 'grind' ? grind(dt) : roll(dt, o);
   if (!upright) return;
 
   const last = g.path.at(-1);
@@ -294,16 +295,40 @@ export function step(dt: number) {
 
 /**
  * Sliding the phone sideways moves the board across the pavement, further the harder you slide.
- * Obstacles pull it to the middle, a table to its nearest lane.
+ * In a grind it is pulled onto the edge.
  */
 function steer(dt: number) {
   const g = app.run;
-  const near = g.obstacles.find((o) => o.x - g.x < speedAt(g.x) * 1.1 && o.end > g.x - 0.6);
-  if (near && near.kind !== 'table') g.targetY = 0;
-  const target = near?.kind === 'table' ? laneAt(g.targetY) * TABLE_EDGE : g.targetY;
+  const o = g.grindOn;
+  if (g.phase === 'grind' && o) {
+    g.targetY = o.kind === 'table' ? g.lane * TABLE_EDGE : o.y;
+    g.speedY = 0;
+    g.y = lerp(g.y, g.targetY, 1 - Math.exp(-dt * 18));
+    return;
+  }
+  const { target, near } = steeringTarget();
   const speed = g.phase === 'air' || g.phase === 'bail' ? 0 : (target - g.y) * (near ? 5 : 6);
   g.speedY = lerp(g.speedY, speed, Math.min(1, dt * (near ? 9 : 14)));
   g.y += g.speedY * dt;
+}
+
+/** Where the board goes: obstacles pull it to the middle, a table to its nearest lane, a ledge or rail on a side to its edge. */
+function steeringTarget() {
+  const g = app.run;
+  const speed = speedAt(g.x);
+  const isNear = (o: Obstacle) => o.x - g.x < speed * 1.1 && o.end > g.x - 0.6;
+  const main = g.obstacles.find(isNear);
+  if (main) {
+    if (main.kind === 'table') return { target: laneAt(g.targetY) * TABLE_EDGE, near: true };
+    g.targetY = 0;
+    return { target: 0, near: true };
+  }
+  const side = g.sides.find(isNear);
+  if (!side) return { target: g.targetY, near: false };
+  /* too late to pop: roll past it, no harm done */
+  if (g.phase === 'roll' && side.x - g.x < speed * 0.2) g.targetY = clamp(g.targetY, -0.5, 0.5);
+  const target = Math.abs(g.targetY) > TO_SIDE ? Math.sign(g.targetY) * SIDE_LINE : clamp(g.targetY, -0.5, 0.5);
+  return { target, near: true };
 }
 
 /** Tumble, then get up behind the obstacle. */
@@ -371,7 +396,6 @@ function lockIn(o: Obstacle, top: number) {
   playHaptic('land');
   g.grindOn = o;
   g.lane = o.kind === 'table' ? laneAt(g.y) : 0;
-  if (o.kind === 'table') g.targetY = g.lane * TABLE_EDGE;
   g.manualTime = 0;
   g.z = top;
   g.impact = { time: 0, power: 0.4 };
@@ -457,7 +481,7 @@ function grind(dt: number) {
       g.grindTick = 0;
       playHaptic('grind');
     }
-    if (g.poseHeld > 0.45 && named(g.pose)[0] === o.want) completeTask(o);
+    if (g.poseHeld > 0.45 && (o.side || named(g.pose)[0] === o.want)) completeTask(o);
   }
   return rollOff(o);
 }

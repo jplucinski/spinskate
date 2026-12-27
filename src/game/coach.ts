@@ -1,6 +1,6 @@
 import { sensor } from '../input/sensor';
 import { isGrindable, laneAt } from './course';
-import { app, nextObstacle, type Trick, wantedTrick } from './state';
+import { app, chosenSide, nextObstacle, sidesAhead, type Trick, wantedTrick } from './state';
 import { fitsLane, type Gesture, gestureFor, isManual, poseFor } from './tricks';
 
 export const directionName = (v: number) => (v > 0 ? 'left' : v < 0 ? 'right' : 'straight');
@@ -28,7 +28,7 @@ export type Goal =
 export function reachableTrick() {
   const want = wantedTrick();
   const g = app.run;
-  if (!want || g.phase === 'roll' || nextObstacle()?.kind !== 'table') return want;
+  if (!want || g.phase === 'roll' || sidesAhead().length || nextObstacle()?.kind !== 'table') return want;
   const lane = laneAt(g.y);
   if (fitsLane(want, lane, app.stance)) return want;
   if (!lane) return 'Manual';
@@ -36,6 +36,10 @@ export function reachableTrick() {
 }
 
 export function currentGoal(): Goal | null {
+  if (sidesAhead().length) {
+    if (!chosenSide() || app.run.phase !== 'roll') return null;
+    return { kind: 'gesture', gesture: gestureFor('Ollie', app.stance), toGrind: true };
+  }
   const want = reachableTrick();
   if (!want) return null;
   const o = nextObstacle();

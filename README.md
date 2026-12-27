@@ -38,6 +38,10 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 
 The board turns as fast as you flick or spin. A slow flick lands sketchy, and one that is too slow is a slam.
 
+### Ledges and rails on the sides
+
+Between the main obstacles, a ledge and a rail stand along the sides of the pavement. Steer to one and ollie onto it: any grind or slide there gives the bonus. Roll past in the middle and nothing happens.
+
 ### Picnic tables
 
 The LA spots have picnic tables with three lanes. Steer to one before you pop; red arrows show where the trick asked for works.

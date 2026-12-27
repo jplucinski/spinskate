@@ -1,10 +1,11 @@
 import { clamp, lerp, TAU } from '../core/math';
 import type { Vec3 } from '../core/vector';
+import type { Obstacle } from '../game/course';
 import { turned } from '../game/rider';
 import { app, speedAt } from '../game/state';
 import { grindFor, tableGrindFor } from '../game/tricks';
 import { sensor, TWIST } from '../input/sensor';
-import { AXLE, RIDE_HEIGHT, SIZE } from './skateboard-size';
+import { AXLE, FLAT_HALF, kick, PLY, RIDE_HEIGHT, SIZE, TRUCK_X } from './skateboard-size';
 
 export interface BoardPose {
   /** a point on the board (forward, left, up from the middle of the deck) in the world */
@@ -22,6 +23,20 @@ export function landingSquash() {
   const { impact, phase } = app.run;
   if (phase !== 'roll' && phase !== 'grind') return 0;
   return impact.power * Math.exp(-impact.time * 12) * Math.cos(impact.time * 20);
+}
+
+/** The middle of the nose or the tail. */
+const END = FLAT_HALF + 0.12;
+
+/** The point of the board (forward, up from the middle of the deck) that lies on the edge in this grind. */
+function contactIn(grind: string, on: Obstacle): [x: number, h: number] {
+  if (grind === 'Noseslide') return [END, kick(END) - PLY];
+  if (grind === 'Tailslide') return [-END, kick(END) - PLY];
+  if (grind.includes('slide')) return [0, -PLY];
+  /* the axle sits on a rail; on an edge the inner wheels stand on top */
+  const h = on.kind === 'rail' ? AXLE - 0.02 : -RIDE_HEIGHT;
+  if (grind === 'Nosegrind' || grind === 'Crooked') return [TRUCK_X, h];
+  return [grind && grind !== '50-50' ? -TRUCK_X : 0, h];
 }
 
 /** Where the board is now. Also remembers the angles in the trick, which the flick starts from. */
@@ -69,15 +84,16 @@ export function boardPose(): BoardPose {
   const grind = g.phase === 'grind' && g.pose && !(onTable && !g.lane) ? name(g.pose, app.stance, g.lane)[0] : '';
   const sliding = grind.includes('slide');
   let turn = 0;
-  /* on the edge of a table the nose or the tail lies on it and the rest of the board hangs off */
-  if (sliding && onTable) turn = 1.5 * g.lane * (grind === 'Noseslide' ? -1 : 1);
+  /* on an edge the nose or the tail lies on top and the rest of the board hangs off */
+  const over = onTable ? -g.lane : (g.grindOn?.over ?? 0);
+  if (over && grind === 'Noseslide') turn = 1.5 * over;
+  else if (over && grind === 'Tailslide') turn = -1.5 * over;
   else if (sliding) turn = 1.5 * clamp(Math.abs(sensor.left) / 0.3, 0.35, 1) * Math.sign(sensor.left || 1);
   else if (grind === 'Crooked') turn = 0.45 * app.stance;
   else if (grind === 'Smith' || grind === 'Salad' || grind === 'Suski') turn = -0.4 * app.stance;
   else if (g.phase === 'roll') turn = clamp((g.speedY / speedAt(g.x)) * 2, -0.6, 0.6);
   g.slideYaw = lerp(g.slideYaw, turn, 0.2);
   yaw += g.slideYaw;
-  g.hangOff = lerp(g.hangOff, sliding && onTable ? g.lane * 0.3 * SIZE : 0, 0.2);
 
   if (g.phase === 'roll' && sensor.gyro) yaw += sensor.twist;
   if (g.phase === 'roll' || (onTable && !g.lane)) {
@@ -90,25 +106,33 @@ export function boardPose(): BoardPose {
     z += Math.max(0, Math.sin(u * Math.PI)) * 0.6;
   }
 
-  const onRail = g.phase === 'grind' && g.grindOn?.kind === 'rail';
-  const target =
-    g.phase === 'bail'
-      ? 0.12
-      : onRail || (onTable && sliding)
-        ? sliding
-          ? 0.03
-          : 0.017 - AXLE * SIZE
-        : RIDE_HEIGHT * SIZE;
-  const lift = lerp(g.lift ?? RIDE_HEIGHT * SIZE, target, 0.3);
-  g.lift = lift;
-
   const [cr, sr, cp, sp, cy, sy] = [roll, pitch, yaw].flatMap((a) => [Math.cos(a), Math.sin(a)]);
-  const place = (x: number, y: number, h: number): Vec3 => {
+  const rotate = (x: number, y: number, h: number): Vec3 => {
     const y1 = y * cr - h * sr;
     const h1 = y * sr + h * cr;
     const x1 = x * cp - h1 * sp;
     const h2 = x * sp + h1 * cp;
-    return [g.x + (x1 * cy - y1 * sy) * SIZE, g.y + g.hangOff + (x1 * sy + y1 * cy) * SIZE, z + lift + h2 * SIZE];
+    return [(x1 * cy - y1 * sy) * SIZE, (x1 * sy + y1 * cy) * SIZE, h2 * SIZE];
+  };
+
+  /* in a grind the board hangs from the point that touches the edge, so that point never leaves it */
+  const c = g.contact;
+  const on = g.phase === 'grind' && !(onTable && !g.lane) ? g.grindOn : null;
+  c.share = lerp(c.share, on ? 1 : 0, 0.3);
+  if (on) {
+    const [x, h] = contactIn(grind, on);
+    const k = c.share < 0.5 ? 1 : 0.25;
+    c.x = lerp(c.x, x, k);
+    c.h = lerp(c.h, h, k);
+  }
+  const touching = rotate(c.x, 0, c.h);
+  g.lift = lerp(g.lift ?? RIDE_HEIGHT * SIZE, g.phase === 'bail' ? 0.12 : RIDE_HEIGHT * SIZE, 0.3);
+  const lift = lerp(g.lift, -touching[2], c.share);
+  const aside = -touching[1] * c.share;
+
+  const place = (x: number, y: number, h: number): Vec3 => {
+    const [dx, dy, dz] = rotate(x, y, h);
+    return [g.x + dx, g.y + aside + dy, z + lift + dz];
   };
   return { place, z, lift, squash: landingSquash(), sliding };
 }

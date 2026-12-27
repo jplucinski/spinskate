@@ -3,7 +3,7 @@ import { on, type Tone } from '../../src/core/events';
 import { viewport } from '../../src/core/viewport';
 import { isGrindable, laneAt, type Obstacle } from '../../src/game/course';
 import { step } from '../../src/game/rider';
-import { app, nextObstacle, pavement, speedAt, startRun, wantedTrick } from '../../src/game/state';
+import { app, nextObstacle, pavement, sidesAhead, speedAt, startRun, TO_SIDE, wantedTrick } from '../../src/game/state';
 import { type Gesture, gestureFor, laneFor, poseFor, type Stance } from '../../src/game/tricks';
 import { onMotion } from '../../src/input/motion';
 import { sensitivity } from '../../src/input/sensitivity';
@@ -28,6 +28,8 @@ export interface RideOptions {
   seed?: number;
   /** whether the phone reports movement without gravity */
   fused?: boolean;
+  /** steer to the ledges and rails on this side */
+  side?: 1 | -1;
   /** seconds */
   limit?: number;
 }
@@ -42,6 +44,7 @@ export function ridePhone({
   sloppiness = 0,
   seed = 1,
   fused = true,
+  side,
   limit = 90,
 }: RideOptions) {
   let time = 1;
@@ -80,7 +83,7 @@ export function ridePhone({
   slideDetector.reset(0);
   app.mode = 'run';
 
-  const player = createPlayer(phone, stomps, sloppiness, seed);
+  const player = createPlayer(phone, stomps, sloppiness, seed, side);
   const deadline = time + limit;
   while (!finished && time < deadline) {
     time += FRAME;
@@ -100,6 +103,7 @@ export function ridePhone({
     score: run.score,
     messages,
     tones,
+    sidesMissed: run.sides.filter((o) => o.side === side && !o.done).length,
     missed: run.obstacles.filter((o) => !o.done).map((o) => `${o.kind} ${o.want}`),
   };
 }
@@ -122,7 +126,7 @@ function createHand(phone: PhoneSimulator, sloppiness: number, seed: number) {
   };
 }
 
-function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number, seed: number) {
+function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number, seed: number, side?: 1 | -1) {
   const move = createHand(phone, sloppiness, seed);
   let gesture: Gesture | null = null;
   let flickedAt = -9;
@@ -150,8 +154,14 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
       phone.knock(time);
     }
 
-    const o = nextObstacle();
+    const extra = side && sidesAhead().find((o) => o.side === side);
+    const o = extra || nextObstacle();
     const want = wantedTrick();
+    if (extra && g.phase === 'roll' && g.sinceLanding > 0.5 && time - steeredAt > 0.6)
+      if (g.targetY * side < TO_SIDE && extra.x - g.x > speedAt(g.x) * 1.2) {
+        steeredAt = time;
+        phone.slide(side, 0.3, time);
+      }
     if (g.training && want) {
       const since = time - flickedAt;
       const q = gestureFor(want, app.stance);

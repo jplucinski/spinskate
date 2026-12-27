@@ -1,6 +1,6 @@
 import { clamp, lerp } from '../core/math';
 import { type ObstacleKind, type ObstacleSpec, type Spot, STEP_LENGTH } from './spots';
-import type { Lane } from './tricks';
+import type { Lane, Sign } from './tricks';
 
 export interface Obstacle {
   kind: ObstacleKind;
@@ -13,10 +13,18 @@ export interface Obstacle {
   base: number;
   want: ObstacleSpec['want'];
   done: boolean;
+  /** the line to grind along, across the pavement */
+  y: number;
+  /** which way from that line the top of a ledge lies; 0 = a rail */
+  over: Sign;
+  /** 1 = extra one on the left side of the pavement, -1 = on the right, 0 = in the way. On the sides any grind counts, whatever `want` says. */
+  side: Sign;
 }
 
 export interface Course {
   obstacles: Obstacle[];
+  /** ledges and rails along the sides, in pairs */
+  sides: Obstacle[];
   /** height table of the hill, null on flat spots */
   heights: number[] | null;
   length: number;
@@ -62,6 +70,9 @@ export const speedOn = (spot: Spot, heights: number[] | null, x: number) =>
 
 export const isGrindable = (o: { kind: ObstacleKind }) => o.kind === 'rail' || o.kind === 'ledge' || o.kind === 'table';
 
+/** How far from the middle the ledges and rails on the sides are ground. */
+export const SIDE_LINE = 1.05;
+
 /** Half the width of a table top, where its edges are. */
 export const TABLE_EDGE = 0.5;
 /** The lane nearest to this side position. */
@@ -98,16 +109,35 @@ export function buildCourse(spot: Spot): Course {
     return true;
   };
 
-  const obstacles = spot.line.map((spec, index): Obstacle => {
-    if (heights)
-      while (!fits(x - speed(x) * 0.5, x + spec.length + (isGrindable(spec) ? 1 : speed(x) * 0.45))) x += 0.5;
-    const height = heightOf(spec);
-    const obstacle = { ...spec, index, x, end: x + spec.length, height, base, done: false };
-    if (spec.kind === 'stairs') base -= height;
-    x += spec.length + speed(x) * 2.9;
-    return obstacle;
+  const obstacles: Obstacle[] = [];
+  const sides: Obstacle[] = [];
+  const place = (spec: ObstacleSpec, side: Sign): Obstacle => ({
+    ...spec,
+    index: obstacles.length,
+    x,
+    end: x + spec.length,
+    height: heightOf(spec),
+    base,
+    done: false,
+    y: side * SIDE_LINE,
+    over: spec.kind === 'ledge' ? side || 1 : 0,
+    side,
   });
-  return { obstacles, heights, length: spot.training ? Number.POSITIVE_INFINITY : x + 2 };
+  for (const spec of spot.line) {
+    const room = spec.kind === 'sides' || isGrindable(spec) ? 1 : speed(x) * 0.45;
+    if (heights) while (!fits(x - speed(x) * 0.5, x + spec.length + room)) x += 0.5;
+    if (spec.kind === 'sides') {
+      const { length, left } = spec;
+      sides.push(place({ kind: left, length, want: '50-50' }, 1));
+      sides.push(place({ kind: left === 'rail' ? 'ledge' : 'rail', length, want: '50-50' }, -1));
+    } else {
+      const o = place(spec, 0);
+      obstacles.push(o);
+      if (o.kind === 'stairs') base -= o.height;
+    }
+    x += spec.length + speed(x) * 2.9;
+  }
+  return { obstacles, sides, heights, length: spot.training ? Number.POSITIVE_INFINITY : x + 2 };
 }
 
 /** Pavement height without the hill: every stair set takes the line lower. */

@@ -17,7 +17,6 @@ const OBSTACLE = '#5c5c5c';
 export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
   /* red = done */
   const color = o.done ? palette.mark : OBSTACLE;
-  if (o.x > app.run.x - 0.5) drawRunUp(o, palette);
   pen.heavy = true;
   switch (o.kind) {
     case 'gap':
@@ -44,46 +43,55 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
   pen.heavy = false;
 }
 
-/** Arrows where to pop, and two lines leading to them. */
-function drawRunUp(o: Obstacle, palette: Palette) {
+/**
+ * Arrows where to pop, and lines leading to them. Only the part between `from` and `to`:
+ * a hill is drawn in slices, and each slice covers what was painted there before.
+ */
+export function drawRunUp(o: Obstacle, palette: Palette, from: number, to: number) {
+  if (o.x < app.run.x - 0.5) return;
   const z = o.base;
   const speed = speedAt(o.x);
   const color = mix(palette.road, -0.3);
-  if (o.kind === 'table') return drawLanes(o, palette, color);
+  const starts = (x: number) => x >= from && x < to;
+  const strip = (x0: number, x1: number, y0: number, y1: number, c: string) => {
+    const [a, b] = [Math.max(x0, from), Math.min(x1, to)];
+    if (b > a) polygon(floor(a, b, y0, y1, z), c);
+  };
+  /* an arrow along the line to take */
+  const lane = (y: number, c: string) => {
+    const tip = o.x - speed * 0.4;
+    strip(o.x - speed * 1.9, tip, y - 0.05, y + 0.05, c);
+    if (starts(tip))
+      polygon(
+        [
+          [tip, y - 0.17, z],
+          [tip + 0.7, y, z],
+          [tip, y + 0.17, z],
+        ],
+        c,
+      );
+  };
+  if (o.side) return lane(o.y, color);
+  if (o.kind === 'table') {
+    for (const l of [1, 0, -1] as Lane[]) lane(l * TABLE_EDGE, fitsLane(o.want, l, app.stance) ? palette.mark : color);
+    return;
+  }
   for (let i = 0; i < 4; i++) {
     const q = o.x - speed * lerp(0.42, 0.16, i / 3);
-    polygon(
-      [
-        [q - 0.24, -0.7, z],
-        [q, -0.7, z],
-        [q + 0.26, 0, z],
-        [q, 0.7, z],
-        [q - 0.24, 0.7, z],
-        [q + 0.02, 0, z],
-      ],
-      color,
-    );
+    if (starts(q))
+      polygon(
+        [
+          [q - 0.24, -0.7, z],
+          [q, -0.7, z],
+          [q + 0.26, 0, z],
+          [q, 0.7, z],
+          [q - 0.24, 0.7, z],
+          [q + 0.02, 0, z],
+        ],
+        color,
+      );
   }
-  for (const y of [-1.05, 0.95]) polygon(floor(o.x - speed * 1.1, o.x - speed * 0.5, y, y + 0.1, z), color);
-}
-
-/** Three arrows to the middle and the edges of a table; red = the trick asked for works there. */
-function drawLanes(o: Obstacle, palette: Palette, color: string) {
-  const speed = speedAt(o.x);
-  for (const lane of [1, 0, -1] as Lane[]) {
-    const y = lane * TABLE_EDGE;
-    const paint = fitsLane(o.want, lane, app.stance) ? palette.mark : color;
-    const [from, to] = [o.x - speed * 1.9, o.x - speed * 0.4];
-    polygon(floor(from, to, y - 0.05, y + 0.05, o.base), paint);
-    polygon(
-      [
-        [to, y - 0.17, o.base],
-        [to + 0.7, y, o.base],
-        [to, y + 0.17, o.base],
-      ],
-      paint,
-    );
-  }
+  for (const y of [-1.05, 0.95]) strip(o.x - speed * 1.1, o.x - speed * 0.5, y, y + 0.1, color);
 }
 
 function drawStairs(o: Obstacle, palette: Palette, color: string) {
@@ -130,25 +138,35 @@ function drawBox(o: Obstacle, color: string) {
   box(o.x - 0.02, o.end + 0.02, -0.82, 0.82, o.base + 0.17, o.base + 0.25, CREAM);
 }
 
+/** The board grinds along its edge at `o.y`; the rest lies to the side. */
 function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
   const z = o.base;
   const top = z + o.height;
+  const depth = o.side ? HALF_ROAD - Math.abs(o.y) : 1.1;
+  const [near, far] = [o.y, o.y + o.over * depth];
+  /* from the right, the ground side of a ledge on the right is turned away */
+  const showsFace = !viewport.landscape || o.over > 0;
+  const block = (x0: number, x1: number, inset: number, z0: number, z1: number, c: string) => {
+    const [a, b] = [near + o.over * inset, far - o.over * inset];
+    box(x0, x1, Math.min(a, b), Math.max(a, b), z0, z1, c);
+  };
   if (city === 'philly') {
     /* granite with a lighter cap */
-    box(o.x, o.end, -0.6, 0.6, z, top - 0.1, color);
-    box(o.x - 0.05, o.end + 0.05, -0.66, 0.66, top - 0.1, top, color);
+    block(o.x + 0.05, o.end - 0.05, 0.06, z, top - 0.1, color);
+    block(o.x, o.end, 0, top - 0.1, top, color);
   } else if (city === 'sf') {
     /* concrete waterfront blocks */
-    box(o.x, o.end, -0.6, 0.6, z, top, color);
-    for (let q = o.x; q < o.end - 0.2; q += 2.2) box(q, q + 0.09, -0.62, 0.62, z, top + 0.005, mix(OBSTACLE, -0.5));
-  } else if (o.index % 2) {
-    /* wooden bench */
-    for (let i = 4; i >= 0; i--) {
-      const q = lerp(o.x + 0.4, o.end - 0.7, i / 4);
-      box(q, q + 0.3, -0.4, 0.4, z, top - 0.12, palette.wallB);
+    block(o.x, o.end, 0, z, top, color);
+    const joint = mix(OBSTACLE, -0.5);
+    for (let q = o.x + 2.2; q < o.end - 0.2; q += 2.2) {
+      line([q, near, top], [q, far, top], joint, 2);
+      if (showsFace) line([q, near, z], [q, near, top], joint, 2);
     }
-    box(o.x, o.end, -0.55, 0.55, top - 0.12, top, color);
-  } else box(o.x, o.end, -0.55, 0.55, z, top, color);
+  } else {
+    block(o.x, o.end, 0, z, top, color);
+    /* a painted kerb */
+    if (showsFace) line([o.x, near, top - 0.12], [o.end, near, top - 0.12], mix(palette.wallB, -0.3), 2);
+  }
 }
 
 /** Schoolyard picnic tables in a row. */
@@ -175,9 +193,9 @@ function drawRail(o: Obstacle, color: string) {
   const posts = Math.round(o.length / 3);
   for (let i = posts; i >= 0; i--) {
     const q = lerp(o.x + 0.2, o.end - 0.2, i / posts);
-    box(q - 0.05, q + 0.05, -0.05, 0.05, o.base, top - 0.05, mix(color, -0.25));
+    box(q - 0.05, q + 0.05, o.y - 0.05, o.y + 0.05, o.base, top - 0.05, mix(color, -0.25));
   }
-  box(o.x, o.end, -0.07, 0.07, top - 0.1, top, color);
+  box(o.x, o.end, o.y - 0.07, o.y + 0.07, top - 0.1, top, color);
 }
 
 /** Cable car climbing the hill on the other side of the street. */
