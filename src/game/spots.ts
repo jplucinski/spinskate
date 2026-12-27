@@ -19,7 +19,7 @@ export interface Palette {
   bay?: string;
 }
 
-export type ObstacleKind = 'box' | 'gap' | 'stairs' | 'ledge' | 'rail' | 'table';
+export type ObstacleKind = 'box' | 'gap' | 'stairs' | 'ledge' | 'rail' | 'table' | 'curb';
 
 export interface ObstacleSpec {
   kind: ObstacleKind;
@@ -29,12 +29,12 @@ export interface ObstacleSpec {
   want: TrickName | GrindName | ManualName;
 }
 
-/** A ledge and a rail along the two sides of the pavement: extra points for whoever steers there. */
+/** Something to grind along both sides of the pavement: extra points for whoever steers there. */
 export interface SidesSpec {
   kind: 'sides';
   length: number;
-  /** what stands on the left; the other one is on the right */
-  left: 'ledge' | 'rail';
+  /** what stands on the left; a ledge has a rail across from it and the other way round, a curb another curb */
+  left: 'ledge' | 'rail' | 'curb';
 }
 
 export interface Spot {
@@ -64,6 +64,8 @@ const ledge = (length: number, want: GrindName): ObstacleSpec => ({ kind: 'ledge
 const rail = (length: number, want: GrindName): ObstacleSpec => ({ kind: 'rail', length, want });
 /** Picnic tables in a row: manuals in the middle, grinds and slides on the edges. */
 const table = (length: number, want: GrindName | ManualName): ObstacleSpec => ({ kind: 'table', length, want });
+/** Low enough to turn into without an ollie. */
+const curbs = (length: number): SidesSpec => ({ kind: 'sides', length, left: 'curb' });
 const sides = (length: number, left: SidesSpec['left']): SidesSpec => ({ kind: 'sides', length, left });
 
 export const SPOTS: readonly Spot[] = [
@@ -116,6 +118,7 @@ export const SPOTS: readonly Spot[] = [
     },
     line: [
       gap(1.6, 'Ollie'),
+      curbs(14),
       box('Ollie'),
       sides(8, 'ledge'),
       stairs(3, 'Ollie'),
@@ -123,6 +126,7 @@ export const SPOTS: readonly Spot[] = [
       gap(2, 'Kickflip'),
       sides(8, 'rail'),
       stairs(4, 'Ollie'),
+      curbs(14),
       rail(11, 'Boardslide'),
       box('Heelflip'),
       sides(8, 'ledge'),
@@ -149,12 +153,14 @@ export const SPOTS: readonly Spot[] = [
     },
     line: [
       box('Kickflip'),
+      curbs(14),
       stairs(4, 'Ollie'),
       sides(8, 'rail'),
       ledge(11, '50-50'),
       gap(2, 'Heelflip'),
       ledge(10, 'Nosegrind'),
       sides(9, 'ledge'),
+      curbs(15),
       stairs(5, 'Pop shuvit'),
       ledge(11, '5-0'),
       gap(2.4, 'FS shuvit'),
@@ -188,6 +194,7 @@ export const SPOTS: readonly Spot[] = [
       sides(9, 'ledge'),
       ledge(13, '5-0'),
       gap(2.4, 'Heelflip'),
+      curbs(15),
       rail(13, 'Lipslide'),
       gap(2.6, 'Pop shuvit'),
       box('FS shuvit'),
@@ -216,6 +223,7 @@ export const SPOTS: readonly Spot[] = [
     },
     line: [
       gap(2.4, 'Kickflip'),
+      curbs(16),
       stairs(5, 'FS shuvit'),
       sides(10, 'rail'),
       table(13, 'Tailslide'),
@@ -223,6 +231,7 @@ export const SPOTS: readonly Spot[] = [
       rail(12, 'Crooked'),
       box('Varial kickflip'),
       sides(10, 'ledge'),
+      curbs(16),
       gap(3, 'Pop shuvit'),
       table(13, 'Salad'),
       stairs(8, 'Hardflip'),
@@ -251,6 +260,7 @@ export const SPOTS: readonly Spot[] = [
     },
     line: [
       box('Varial heelflip'),
+      curbs(16),
       ledge(12, 'Smith'),
       stairs(6, 'Varial kickflip'),
       sides(10, 'ledge'),
@@ -258,6 +268,7 @@ export const SPOTS: readonly Spot[] = [
       gap(2.8, 'Varial kickflip'),
       stairs(7, '360 shuvit'),
       sides(10, 'rail'),
+      curbs(17),
       ledge(12, 'Crooked'),
       box('Inward heelflip'),
       gap(3.2, 'Heelflip'),
@@ -285,6 +296,7 @@ export const SPOTS: readonly Spot[] = [
     },
     line: [
       stairs(6, 'Kickflip'),
+      curbs(17),
       ledge(12, 'Smith'),
       gap(3, 'Hardflip'),
       sides(11, 'rail'),
@@ -292,6 +304,7 @@ export const SPOTS: readonly Spot[] = [
       rail(13, 'Lipslide'),
       box('Hardflip'),
       sides(11, 'ledge'),
+      curbs(18),
       stairs(8, 'Inward heelflip'),
       ledge(13, 'Tailslide'),
       gap(3, 'Nollie heelflip'),
@@ -326,6 +339,7 @@ export const SPOTS: readonly Spot[] = [
       sides(13, 'rail'),
       ledge(14, 'Noseslide'),
       box('360 flip'),
+      curbs(17),
       gap(3.4, 'Pop shuvit'),
       rail(14, 'Smith'),
       gap(3.4, 'Hardflip'),

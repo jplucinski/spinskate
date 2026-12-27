@@ -180,7 +180,7 @@ function readFeet(moving: Vec2, dt: number, time: number) {
   if (sensor.gyro) steerByTurning(dt);
   if (sensor.window) return waitForFlick(sensor.window, slide, time);
 
-  if (slide && !sensor.press && g.phase === 'roll') {
+  if (slide && !sensor.press && (g.phase === 'roll' || onCurb())) {
     steerTo(g.targetY + slide.dir * Math.max(STEER.slideLeast, slide.impulse * STEER.slide));
     playHaptic('notch');
   }
@@ -192,6 +192,9 @@ function readFeet(moving: Vec2, dt: number, time: number) {
   readPress(forward, slide, dt, time);
 }
 
+/** Turning away takes the board off a curb. */
+const onCurb = () => app.run.phase === 'grind' && app.run.grindOn?.kind === 'curb';
+
 const steerTo = (y: number) => {
   app.run.targetY = clamp(y, -STEER.edge, STEER.edge);
 };
@@ -200,7 +203,10 @@ const steerTo = (y: number) => {
 function steerByTurning(dt: number) {
   const { phase, sinceLanding, targetY } = app.run;
   const steering =
-    phase === 'roll' && sinceLanding > 0.5 && !sensor.press && !sensor.window && sensor.spinPeak < STEER.spin;
+    ((phase === 'roll' && sinceLanding > 0.5) || onCurb()) &&
+    !sensor.press &&
+    !sensor.window &&
+    sensor.spinPeak < STEER.spin;
   sensor.headingBase += (sensor.yaw - sensor.headingBase) * ease(dt, steering ? 6 : 0.12);
   if (!steering) return;
   const turn = sensor.yaw - sensor.headingBase;

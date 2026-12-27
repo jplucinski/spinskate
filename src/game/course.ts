@@ -68,7 +68,8 @@ export function hillHeight(heights: number[] | null, x: number) {
 export const speedOn = (spot: Spot, heights: number[] | null, x: number) =>
   spot.speed * (1 + (1.35 * (hillHeight(heights, x - 9) - hillHeight(heights, x))) / 9);
 
-export const isGrindable = (o: { kind: ObstacleKind }) => o.kind === 'rail' || o.kind === 'ledge' || o.kind === 'table';
+export const isGrindable = (o: { kind: ObstacleKind }) =>
+  o.kind === 'rail' || o.kind === 'ledge' || o.kind === 'table' || o.kind === 'curb';
 
 /** How far from the middle the ledges and rails on the sides are ground. */
 export const SIDE_LINE = 1.05;
@@ -85,6 +86,8 @@ function heightOf({ kind, length }: ObstacleSpec) {
       return 0.42;
     case 'gap':
       return 0;
+    case 'curb':
+      return 0.16;
     case 'rail':
       return 0.55;
     case 'ledge':
@@ -120,7 +123,7 @@ export function buildCourse(spot: Spot): Course {
     base,
     done: false,
     y: side * SIDE_LINE,
-    over: spec.kind === 'ledge' ? side || 1 : 0,
+    over: spec.kind === 'ledge' || spec.kind === 'curb' ? side || 1 : 0,
     side,
   });
   for (const spec of spot.line) {
@@ -128,8 +131,9 @@ export function buildCourse(spot: Spot): Course {
     if (heights) while (!fits(x - speed(x) * 0.5, x + spec.length + room)) x += 0.5;
     if (spec.kind === 'sides') {
       const { length, left } = spec;
+      const right = { ledge: 'rail', rail: 'ledge', curb: 'curb' } as const;
       sides.push(place({ kind: left, length, want: '50-50' }, 1));
-      sides.push(place({ kind: left === 'rail' ? 'ledge' : 'rail', length, want: '50-50' }, -1));
+      sides.push(place({ kind: right[left], length, want: '50-50' }, -1));
     } else {
       const o = place(spec, 0);
       obstacles.push(o);

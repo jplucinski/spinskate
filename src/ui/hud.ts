@@ -54,7 +54,10 @@ function currentHint(): [title: string, detail: string] {
   const sides = sidesAhead();
   if (sides.length) {
     const chosen = chosenSide();
-    if (g.phase === 'grind') return ['Tilt', 'any grind or slide'];
+    const [{ kind }] = sides;
+    if (g.phase === 'grind')
+      return ['Tilt', kind === 'curb' ? 'to grind or slide, turn away to drop off' : 'any grind or slide'];
+    if (kind === 'curb') return ['Slappy', 'turn into a curb, no ollie'];
     if (chosen) return [`Ollie to ${grindPlace(chosen)}`, 'then any grind or slide'];
     const [left, right] = sides.map(grindPlace);
     return ['Extra points', `${left} on the left, ${right} on the right`];

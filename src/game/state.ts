@@ -220,6 +220,9 @@ export const sideAt = (x: number, y: number) =>
   app.run.sides.find((o) => x >= o.x && x <= o.end && Math.abs(y - o.y) < 0.35);
 export const nextObstacle = () => app.run.obstacles.find((o) => o.end > app.run.x);
 
+/** Not worth getting onto a curb this close to its end, metres. */
+export const LAST_SLAPPY = 2;
+
 /** Closer to a side than this, the steering goes for what stands there. */
 export const TO_SIDE = SIDE_LINE * 0.6;
 
@@ -228,7 +231,8 @@ export function sidesAhead(): Obstacle[] {
   const g = app.run;
   if (g.phase === 'grind') return g.grindOn?.side ? [g.grindOn] : [];
   const next = nextObstacle()?.x ?? Number.POSITIVE_INFINITY;
-  return g.sides.filter((o) => o.x > g.x && o.x < next).slice(0, 2);
+  /* a curb can still be turned into while riding along it */
+  return g.sides.filter((o) => (o.kind === 'curb' ? o.end - LAST_SLAPPY : o.x) > g.x && o.x < next).slice(0, 2);
 }
 
 /** The one of them the board is steering for. */
@@ -237,6 +241,6 @@ export const chosenSide = () => sidesAhead().find((o) => app.run.targetY * o.sid
 /** The trick being asked for right now. */
 export function wantedTrick(): string | undefined {
   const { training, spot } = app.run;
-  if (sidesAhead().length) return chosenSide() ? 'Ollie' : undefined;
+  if (sidesAhead().length) return chosenSide()?.kind === 'curb' || !chosenSide() ? undefined : 'Ollie';
   return training ? spot.training?.[training.step] : nextObstacle()?.want;
 }

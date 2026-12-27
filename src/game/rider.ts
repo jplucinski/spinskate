@@ -1,11 +1,22 @@
 import { emit, playHaptic, playSound, type Tone } from '../core/events';
-import { clamp, lerp } from '../core/math';
+import { clamp, ease, lerp } from '../core/math';
 import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
 import { coach } from './coach';
 import { isSolid, laneAt, type Obstacle, SIDE_LINE, TABLE_EDGE } from './course';
-import { app, hillAt, obstacleAt, pavement, type ScoredTrick, sideAt, speedAt, TO_SIDE, type Trick } from './state';
+import {
+  app,
+  hillAt,
+  LAST_SLAPPY,
+  obstacleAt,
+  pavement,
+  type ScoredTrick,
+  sideAt,
+  speedAt,
+  TO_SIDE,
+  type Trick,
+} from './state';
 import { grindFor, nameFrom, type Side, tableGrindFor, trickFor } from './tricks';
 
 const FALL = 13;
@@ -311,9 +322,12 @@ function steer(dt: number) {
   const g = app.run;
   const o = g.grindOn;
   if (g.phase === 'grind' && o) {
-    g.targetY = o.kind === 'table' ? g.lane * TABLE_EDGE : o.y;
+    const edge = o.kind === 'table' ? g.lane * TABLE_EDGE : o.y;
+    /* turning away from a curb takes the board off it; a little turn is forgotten */
+    if (o.kind === 'curb' && (edge - g.targetY) * o.side > 0.55) return dropOff(o);
+    g.targetY = o.kind === 'curb' ? lerp(g.targetY, edge, ease(dt, 0.6)) : edge;
     g.speedY = g.accelY = 0;
-    g.y = lerp(g.y, g.targetY, 1 - Math.exp(-dt * 18));
+    g.y = lerp(g.y, edge, ease(dt, 0.055));
     return;
   }
   const { target, near } = steeringTarget();
@@ -323,6 +337,42 @@ function steer(dt: number) {
   g.accelY = flying ? -g.speedY * 12 : stiff * stiff * (target - g.y) - 2 * stiff * g.speedY;
   g.speedY += g.accelY * dt;
   g.y += g.speedY * dt;
+  if (g.phase === 'roll') touchCurb();
+}
+
+/** The wheels meet a curb when the middle of the board is this far from the middle of the pavement. */
+const CURB_FACE = SIDE_LINE - 0.22;
+
+/** Turned into a curb: with enough sideways speed the trucks slap up onto it, otherwise the wheels bump and roll along. */
+function touchCurb() {
+  const g = app.run;
+  const side = Math.sign(g.y);
+  if (Math.abs(g.y) < CURB_FACE) return;
+  const o = g.sides.find((c) => c.kind === 'curb' && c.side === side && g.x > c.x - 0.3 && g.x < c.end);
+  if (!o) return;
+  const into = g.speedY * side;
+  if (into > 0.3 && g.sinceLanding > 0.25 && g.x > o.x && g.x < o.end - LAST_SLAPPY) {
+    addToCombo('Slappy', 200);
+    g.punch = clamp(into, 0.4, 1);
+    lockIn(o, o.base + o.height);
+    g.targetY = o.y;
+    return;
+  }
+  g.y = CURB_FACE * side;
+  if (into > 0) g.speedY *= -0.25;
+}
+
+function dropOff(o: Obstacle) {
+  const g = app.run;
+  g.phase = 'roll';
+  g.grindOn = null;
+  g.sinceLanding = 0;
+  g.flatTime = 0;
+  g.tiltedTime = 0;
+  g.speedY = -0.8 * o.side;
+  g.impact = { time: 0, power: 0.35 };
+  playSound('land');
+  playHaptic('land');
 }
 
 /** Where the board goes: obstacles pull it to the middle, a table to its nearest lane, a ledge or rail on a side to its edge. */
@@ -338,6 +388,15 @@ function steeringTarget() {
   }
   const side = g.sides.find(isNear);
   if (!side) return { target: g.targetY, near: false };
+  if (side.kind === 'curb') {
+    /* roll up beside it, then the way is open to turn in */
+    const beside = CURB_FACE - 0.08;
+    const isAhead = side.x > g.x;
+    return {
+      target: isAhead && side.x - g.x < speed * 0.5 ? clamp(g.targetY, -beside, beside) : g.targetY,
+      near: false,
+    };
+  }
   /* too late to pop: roll past it, no harm done */
   if (g.phase === 'roll' && side.x - g.x < speed * 0.2) g.targetY = clamp(g.targetY, -0.5, 0.5);
   const target = Math.abs(g.targetY) > TO_SIDE ? Math.sign(g.targetY) * SIDE_LINE : clamp(g.targetY, -0.5, 0.5);
@@ -395,7 +454,8 @@ function fly(dt: number, previousX: number, o?: Obstacle) {
       const why = underRotated(g.trick);
       if (why) return bail(why, o);
       lockIn(o, top);
-    } else if (g.z < top - 0.14) return bail(o.kind === 'box' ? 'Pop earlier' : 'Pop onto it earlier', o);
+    } else if (g.z < top - 0.14 && o.kind !== 'curb')
+      return bail(o.kind === 'box' ? 'Pop earlier' : 'Pop onto it earlier', o);
   }
   const ground = pavement(g.x);
   if (g.phase === 'air' && g.z <= ground && g.speedZ < 0) {
@@ -511,7 +571,7 @@ function rollOff(o: Obstacle) {
   if (g.x > o.end) {
     g.phase = 'air';
     g.manual = null;
-    g.speedZ = 1.2;
+    g.speedZ = o.kind === 'curb' ? 0.7 : 1.2;
     g.popX = g.x;
     g.grindOn = null;
     g.airTime = 0;

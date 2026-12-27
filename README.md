@@ -44,6 +44,10 @@ The board turns as fast as you flick or spin. A slow flick lands sketchy, and on
 
 Between the main obstacles, a ledge and a rail stand along the sides of the pavement. Steer to one and ollie onto it: any grind or slide there gives the bonus. Roll past in the middle and nothing happens.
 
+### Curbs
+
+Low curbs take slappies: turn into one, without an ollie, and the trucks slap up onto it. Tilt for any grind or slide, turn away to drop off, or ollie out. A turn that is too weak only bumps the wheels.
+
 ### Picnic tables
 
 The LA spots have picnic tables with three lanes. Steer to one before you pop; red arrows show where the trick asked for works.

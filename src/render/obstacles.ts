@@ -36,6 +36,9 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
     case 'table':
       drawTable(o, color);
       break;
+    case 'curb':
+      drawCurb(o, palette, color);
+      break;
     case 'rail':
       drawRail(o, color);
       break;
@@ -48,7 +51,7 @@ export function drawObstacle(o: Obstacle, palette: Palette, city?: City) {
  * a hill is drawn in slices, and each slice covers what was painted there before.
  */
 export function drawRunUp(o: Obstacle, palette: Palette, from: number, to: number) {
-  if (o.x < app.run.x - 0.5) return;
+  if ((o.kind === 'curb' ? o.end : o.x) < app.run.x - 0.5) return;
   const z = o.base;
   const speed = speedAt(o.x);
   const color = mix(palette.road, -0.3);
@@ -71,6 +74,21 @@ export function drawRunUp(o: Obstacle, palette: Palette, from: number, to: numbe
         c,
       );
   };
+  if (o.kind === 'curb') {
+    /* arrows turning into it */
+    for (const u of [0.08, 0.4]) {
+      const q = lerp(o.x, o.end, u);
+      if (!starts(q)) continue;
+      const point = (along: number, across: number): Vec3 => [
+        q + along * 0.96 - across * 0.28,
+        o.side * (0.2 + along * 0.28 + across * 0.96),
+        z,
+      ];
+      polygon([point(0, -0.05), point(1.2, -0.05), point(1.2, 0.05), point(0, 0.05)], color);
+      polygon([point(1.2, -0.17), point(1.9, 0), point(1.2, 0.17)], color);
+    }
+    return;
+  }
   if (o.side) return lane(o.y, color);
   if (o.kind === 'table') {
     for (const l of [1, 0, -1] as Lane[]) lane(l * TABLE_EDGE, fitsLane(o.want, l, app.stance) ? palette.mark : color);
@@ -167,6 +185,19 @@ function drawLedge(o: Obstacle, palette: Palette, color: string, city?: City) {
     /* a painted kerb */
     if (showsFace) line([o.x, near, top - 0.12], [o.end, near, top - 0.12], mix(palette.wallB, -0.3), 2);
   }
+}
+
+/** A low kerb, dark with wax where it is ground. */
+function drawCurb(o: Obstacle, palette: Palette, color: string) {
+  const z = o.base;
+  const top = z + o.height;
+  const far = HALF_ROAD * o.side;
+  box(o.x, o.end, Math.min(o.y, far), Math.max(o.y, far), z, top, color);
+  const joint = mix(OBSTACLE, -0.5);
+  for (let q = o.x + 2; q < o.end - 0.5; q += 2) line([q, o.y, top], [q, far, top], joint, 1.5);
+  if (o.done) return;
+  const wax = o.y + 0.13 * o.side;
+  polygon(floor(o.x + 1, o.end - 1, Math.min(o.y, wax), Math.max(o.y, wax), top + 0.002), mix(palette.wallB, -0.35));
 }
 
 /** Schoolyard picnic tables in a row. */

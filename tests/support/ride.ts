@@ -156,10 +156,11 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
     }
 
     const extra = side && sidesAhead().find((o) => o.side === side);
-    const o = extra || nextObstacle();
+    const curb = extra && extra.kind === 'curb';
+    const o = extra && !(curb && g.phase === 'roll') ? extra : nextObstacle();
     const want = wantedTrick();
     if (extra && g.phase === 'roll' && g.sinceLanding > 0.5 && time - steeredAt > 0.6)
-      if (g.targetY * side < TO_SIDE && extra.x - g.x > speedAt(g.x) * 1.2) {
+      if (g.targetY * side < (curb ? 0.95 : TO_SIDE) && (curb || extra.x - g.x > speedAt(g.x) * 1.2)) {
         steeredAt = time;
         phone.slide(side, 0.3, time);
       }

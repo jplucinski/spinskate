@@ -37,7 +37,8 @@ export function reachableTrick() {
 
 export function currentGoal(): Goal | null {
   if (sidesAhead().length) {
-    if (!chosenSide() || app.run.phase !== 'roll') return null;
+    const chosen = chosenSide();
+    if (!chosen || chosen.kind === 'curb' || app.run.phase !== 'roll') return null;
     return { kind: 'gesture', gesture: gestureFor('Ollie', app.stance), toGrind: true };
   }
   const want = reachableTrick();

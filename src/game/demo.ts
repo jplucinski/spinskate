@@ -1,6 +1,6 @@
 import { lerp } from '../core/math';
 import { sensor } from '../input/sensor';
-import { isGrindable, TABLE_EDGE } from './course';
+import { isGrindable, SIDE_LINE, TABLE_EDGE } from './course';
 import { flick, pop } from './rider';
 import { app, nextObstacle, speedAt } from './state';
 import { type Gesture, gestureFor, laneFor, poseFor } from './tricks';
@@ -30,6 +30,9 @@ export function demoRider() {
   const lesson = g.training && g.spot.training?.[g.training.step];
   if (lesson) return practise(gestureFor(lesson, app.stance));
 
+  if (g.phase === 'grind' && g.grindOn?.kind === 'curb') return moveTo(Math.sin(g.x * 0.45) * 0.4, 0, 0.1);
+  const curb = g.sides.find((c) => c.kind === 'curb' && c.side > 0 && c.x < g.x + 4 && c.end > g.x);
+  if (curb && g.phase === 'roll') g.targetY = g.x < curb.end - 6 ? SIDE_LINE : 0;
   const o = nextObstacle();
   if (!o) return moveTo(0, 0, 0.15);
   const toGrind = isGrindable(o);
