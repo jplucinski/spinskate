@@ -290,7 +290,7 @@ function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
   trackTwist(w);
   const twist = Math.abs(w.twist);
   const deep = deepLimit(w.asked);
-  if (sensor.spinPeak > 2.5 && twist > deep * 0.7 && twist < deep && !w.extended) {
+  if (sensor.spinPeak > 1.2 && twist > deep * 0.7 && twist < deep && !w.extended) {
     w.extended = true;
     w.end += 0.08;
   }
@@ -350,10 +350,10 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
       side === press.side &&
       press.held >= 0.04 &&
       Math.abs(press.twist) > scoopLimit(askedGesture(), press.twist) &&
-      sensor.spinPeak > 1.6
+      sensor.spinPeak > 1
     ) {
-      openWindow(press, time, LIMITS.flickWindow + 0.04, clamp((press.peakSpin ?? 0) / 5, 0, 1));
-      pop(press.side, -Math.sign(press.twist), false, clamp(sensor.spinPeak / 9, 0.35, 1));
+      openWindow(press, time, LIMITS.flickWindow + 0.04, clamp((press.peakSpin ?? 0) / 2.5, 0, 1));
+      pop(press.side, -Math.sign(press.twist), false, clamp(sensor.spinPeak / 4.5, 0.35, 1));
       return;
     }
   }

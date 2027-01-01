@@ -1,16 +1,18 @@
 import { DEG } from '../core/math';
 import { app, wantedTrick } from '../game/state';
 import { type Gesture, gestureFor, isHeld } from '../game/tricks';
+import { TWIST } from './sensor';
 import { SLIDE } from './slide';
 
 /**
  * No hand moves in one direction only: every ollie also drifts sideways and turns a little.
  * So a slide or a spin has to be a clear one to change the trick, and an unclear one goes to the trick being asked for.
- * A clear wrong movement still makes the wrong trick. A typical flip slides 0.24 m/s, a shuvit turns 40° and a 360 turns 75°.
+ * A clear wrong movement still makes the wrong trick. A typical flip slides 0.24 m/s, a shuvit turns 20° and a 360 turns 35°.
+ * While another trick is asked for, a turn has to be bigger: hands turn up to 25° in a plain ollie, and some turn 40° for a shuvit.
  */
 const FLIP = { asked: SLIDE.push, free: 0.15, notAsked: 0.19 };
-const SCOOP = { asked: 18 * DEG, free: 24 * DEG, notAsked: 30 * DEG };
-const DEEP = { asked: 46 * DEG, free: 54 * DEG, notAsked: 60 * DEG };
+const SCOOP = { asked: TWIST.scoop, free: TWIST.scoop, notAsked: 30 * DEG };
+const DEEP = { asked: TWIST.deep, free: TWIST.deep, notAsked: 60 * DEG };
 
 const pick = (limits: typeof FLIP, asked: boolean | undefined) =>
   asked === undefined ? limits.free : asked ? limits.asked : limits.notAsked;

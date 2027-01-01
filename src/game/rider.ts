@@ -117,7 +117,7 @@ export function flick(flip: number, spin: { scoop: number; deep: boolean } | nul
     : 0.8;
   t.flipTime = lerp(1.1, 0.24, q);
   t.spinTime = clamp(
-    Math.abs(-t.scoop * angle - t.yawFrom) / (1.9 * (quality?.peakSpin || (t.deep ? 9 : 5.5))),
+    Math.abs(-t.scoop * angle - t.yawFrom) / (4 * (quality?.peakSpin || (t.deep ? 4.3 : 2.6))),
     0.2,
     1.6,
   );

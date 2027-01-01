@@ -6,7 +6,7 @@ import type { Gesture, Side } from '../game/tricks';
 export const GRAVITY = 9.81;
 
 /** Flat rotation of the phone that counts as a shuvit, and as a 360. */
-export const TWIST = { scoop: 20 * DEG, deep: 50 * DEG };
+export const TWIST = { scoop: 15 * DEG, deep: 25 * DEG };
 
 /** The back foot pressing the tail (or the nose). */
 export interface Press {

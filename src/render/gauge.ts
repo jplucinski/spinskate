@@ -5,7 +5,7 @@ import { currentGoal, type Goal } from '../game/coach';
 import { app, pavement } from '../game/state';
 import type { Gesture } from '../game/tricks';
 import { gain } from '../input/sensitivity';
-import { sensor } from '../input/sensor';
+import { sensor, TWIST } from '../input/sensor';
 import { slideTurn } from '../input/slide-turn';
 import { disc, polygon, polyline } from './shapes';
 
@@ -124,7 +124,14 @@ function drawGoal(goal: Goal, mark: string, at: Place) {
 function drawSpin(q: Gesture, mark: string, at: Place) {
   const way = -q.scoop;
   const width = q.deep ? 1.75 : 0.95;
-  drawArcs(way, q.side > 0 ? Math.PI : 0, width, clamp(sensor.twist * way, 0, width), mark, at);
+  drawArcs(
+    way,
+    q.side > 0 ? Math.PI : 0,
+    width,
+    clamp((sensor.twist * way) / (q.deep ? TWIST.deep : TWIST.scoop), 0, 1) * width,
+    mark,
+    at,
+  );
 }
 
 /** Two arrows around the pad, `width` long; `done` of it is filled. */
