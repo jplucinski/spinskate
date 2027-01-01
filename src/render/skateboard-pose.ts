@@ -89,22 +89,22 @@ const wrap = (angle: number, turn: number) => angle - Math.round(angle / turn) *
  */
 function settle(phase: string, target: number[], dt: number) {
   const s = app.run.settle;
+  const inAir = phase === 'pop' || phase === 'wait' || phase === 'trick' || phase === 'bail';
   if (phase !== s.phase) {
     const jump = s.shown.map((v, i) => v - target[i]);
-    /* pitch, roll, yaw, height; a board turned by half looks the same */
+    /* back on something, a board turned by half looks the same; in the air the turn has to go on from where it was */
     s.off =
       phase === 'bail' || s.phase === 'bail' || !s.phase
-        ? [0, 0, 0, 0]
-        : [jump[0], wrap(jump[1], TAU), wrap(jump[2], Math.PI), jump[3]];
-    s.speed = [0, 0, 0, 0];
+        ? target.map(() => 0)
+        : [jump[0], jump[1], jump[2], jump[3], wrap(jump[4], TAU), inAir ? jump[5] : wrap(jump[5], Math.PI)];
+    s.speed = target.map(() => 0);
     s.phase = phase;
   }
-  const inAir = phase === 'pop' || phase === 'wait' || phase === 'trick' || phase === 'bail';
   const [stiff, damping] = inAir ? [42, 1] : [30, 0.62];
   /* in small steps, a stiff spring blows up in big ones */
   for (let left = dt; left > 1e-6; left -= 0.005) {
     const h = Math.min(left, 0.005);
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < target.length; i++) {
       const bounce = i === 3 ? 1 : damping;
       s.speed[i] += (-stiff * stiff * s.off[i] - 2 * bounce * stiff * s.speed[i]) * h;
       s.off[i] += s.speed[i] * h;
@@ -114,15 +114,32 @@ function settle(phase: string, target: number[], dt: number) {
   return s.shown;
 }
 
-/** Turns a point of the board by its pitch, roll and yaw. */
-function rotation(pitch: number, roll: number, yaw: number) {
-  const [cr, sr, cp, sp, cy, sy] = [roll, pitch, yaw].flatMap((a) => [Math.cos(a), Math.sin(a)]);
+/** Angles of the board in radians. x = the way it rides, y = to the left, z = up. */
+interface Turns {
+  /** around y: the front end up */
+  pitch: number;
+  /** around x: the left side up */
+  roll: number;
+  /** around z: where it points on the ground or in a grind; pitch and roll turn with it */
+  yaw: number;
+  /** around its own length, in a trick */
+  flip: number;
+  /** around z, in a trick; pitch and roll stay with the ride, or half a shuvit would turn nose up into a lean */
+  spin: number;
+}
+
+/** Turns a point of the board: first the trick, then the tilt, then the direction. */
+function rotation({ pitch, roll, yaw, flip, spin }: Turns) {
+  const [cf, sf, cs, ss, cr, sr, cp, sp, cy, sy] = [flip, spin, roll, pitch, yaw].flatMap((a) => [
+    Math.cos(a),
+    Math.sin(a),
+  ]);
   return (x: number, y: number, h: number): Vec3 => {
-    const y1 = y * cr - h * sr;
-    const h1 = y * sr + h * cr;
-    const x1 = x * cp - h1 * sp;
-    const h2 = x * sp + h1 * cp;
-    return [(x1 * cy - y1 * sy) * SIZE, (x1 * sy + y1 * cy) * SIZE, h2 * SIZE];
+    const [y1, h1] = [y * cf - h * sf, y * sf + h * cf];
+    const [x2, y2] = [x * cs - y1 * ss, x * ss + y1 * cs];
+    const [y3, h3] = [y2 * cr - h1 * sr, y2 * sr + h1 * cr];
+    const [x4, h4] = [x2 * cp - h3 * sp, x2 * sp + h3 * cp];
+    return [(x4 * cy - y3 * sy) * SIZE, (x4 * sy + y3 * cy) * SIZE, h4 * SIZE];
   };
 }
 
@@ -143,6 +160,8 @@ export function boardPose(): BoardPose {
   let roll = 0;
   let yaw = 0;
   let pitch = 0;
+  let flip = 0;
+  let spin = 0;
   let lean = 0;
   let turn = 0;
   let sliding = 0;
@@ -153,26 +172,26 @@ export function boardPose(): BoardPose {
     /* first the board follows the phone 1:1, then the flick completes the rotation, and at the end you hold it again */
     let hold = 1;
     if (t?.waiting) {
-      roll = -sensor.slide * 1.8;
-      yaw = sensor.gyro
+      flip = -sensor.slide * 1.8;
+      spin = sensor.gyro
         ? sensor.twist + Math.sign(sensor.twist) * Math.max(0, Math.abs(sensor.twist) - TWIST.scoop) * 1.1
         : -t.scoop * Math.min(t.time / 0.19, 1) * 0.5;
       hold = 0.5;
     } else if (t) {
       const steady = turned(t, 0.24);
-      roll = lerp(t.rollFrom, -t.flip * TAU, t.flip ? turned(t, t.flipTime) : steady);
-      yaw = lerp(t.yawFrom, -t.scoop * Math.PI * (t.deep ? 2 : 1), t.scoop ? turned(t, t.spinTime) : steady);
+      flip = lerp(t.rollFrom, -t.flip * TAU, t.flip ? turned(t, t.flipTime) : steady);
+      spin = lerp(t.yawFrom, -t.scoop * Math.PI * (t.deep ? 2 : 1), t.scoop ? turned(t, t.spinTime) : steady);
       hold = clamp((clamp(t.time / t.duration, 0, 1) - 0.75) * 4, 0, 1);
     }
     if (t) {
-      t.roll = roll;
-      t.yaw = yaw;
+      t.roll = flip;
+      t.yaw = spin;
     }
     const side = t?.side ?? 1;
     const flying = clamp(g.speedZ * 0.08, -0.32, 0.42) * side * (1 - hold * 0.35) - pitchTilt * hold * 0.8;
     /* the harder the pop, the steeper */
     pitch = popping ? (0.32 + 0.25 * g.punch) * side : flying;
-    roll -= rollTilt * hold * 0.8;
+    roll = -rollTilt * hold * 0.8;
   } else if (on) {
     const [x, h, across, slide] = grindShape(on);
     pitch = -pitchTilt;
@@ -207,8 +226,8 @@ export function boardPose(): BoardPose {
   let z = g.z;
   if (g.phase === 'bail') {
     const u = Math.min(g.bailTime / 0.7, 1);
-    roll = lerp(g.bailRoll, g.bailRoll < 0 ? -3 * Math.PI : 3 * Math.PI, 1 - (1 - u) * (1 - u));
-    yaw = g.bailYaw + u * 1.4;
+    flip = lerp(g.bailRoll, g.bailRoll < 0 ? -3 * Math.PI : 3 * Math.PI, 1 - (1 - u) * (1 - u));
+    spin = g.bailYaw + u * 1.4;
     z += Math.max(0, Math.sin(u * Math.PI)) * 0.6;
   }
 
@@ -219,16 +238,16 @@ export function boardPose(): BoardPose {
     c.h = -RIDE_HEIGHT;
   }
   c.share = on || onWheels ? (onWheels ? 1 : lerp(c.share, 1, ease(dt, 0.05))) : lerp(c.share, 0, ease(dt, 0.05));
-  const standing = rotation(pitch, roll, yaw)(onWheels ? end : c.x, 0, c.h);
+  const standing = rotation({ pitch, roll, yaw, flip, spin })(onWheels ? end : c.x, 0, c.h);
   const free = g.phase === 'bail' ? 0.12 : RIDE_HEIGHT * SIZE;
   const height = z + bump + (on || onWheels ? -standing[2] : free);
 
   const shown = settle(
     popping ? 'pop' : g.phase === 'air' ? (t?.waiting ? 'wait' : 'trick') : g.steps ? 'steps' : g.phase,
-    [pitch, roll, yaw, height],
+    [pitch, roll, yaw, height, flip, spin],
     dt,
   );
-  const rotate = rotation(shown[0], shown[1], shown[2]);
+  const rotate = rotation({ pitch: shown[0], roll: shown[1], yaw: shown[2], flip: shown[4], spin: shown[5] });
   const touching = rotate(c.x, 0, c.h);
   const ahead = (c.x * SIZE - touching[0]) * c.share;
   const aside = -touching[1] * c.share;

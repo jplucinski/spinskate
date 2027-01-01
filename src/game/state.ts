@@ -193,7 +193,7 @@ function createRun(index: number): Run {
     impact: { time: 9, power: 0 },
     slideYaw: 0,
     contact: { x: 0, h: 0, share: 0 },
-    settle: { phase: '', time: 0, shown: [0, 0, 0, 0], off: [0, 0, 0, 0], speed: [0, 0, 0, 0] },
+    settle: { phase: '', time: 0, shown: [], off: [], speed: [] },
     steps: null,
     lastStep: -1,
     rattled: null,
