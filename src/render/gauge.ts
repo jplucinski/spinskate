@@ -6,6 +6,7 @@ import { app, pavement } from '../game/state';
 import type { Gesture } from '../game/tricks';
 import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
+import { slideTurn } from '../input/slide-turn';
 import { disc, polygon, polyline } from './shapes';
 
 const RADIUS = 1.6;
@@ -39,7 +40,7 @@ function isPressed({ side, scoop }: Gesture) {
   );
 }
 
-/** The pad under the skateboard: dot = phone tilt, arrow = gesture to do, arc = spin to do. */
+/** The pad under the skateboard: dot = phone tilt, arrow = gesture to do, arc = spin or turn to do. */
 export function drawGauge() {
   const g = app.run;
   if (g.phase === 'bail' || app.mode === 'end') return;
@@ -52,7 +53,7 @@ export function drawGauge() {
   const goal = currentGoal();
   if (goal) drawGoal(goal, palette.mark, at);
 
-  const across = g.phase === 'grind' ? sensor.left : sensor.slide;
+  const across = g.phase === 'grind' ? (sensor.gyro || app.demo ? 0 : sensor.left) : sensor.slide;
   const dot = (forward: number, left: number) => {
     const scale = SCALE * (g.phase === 'grind' ? gain('tilt') : 1);
     let [a, b] = [forward * SCALE * gain('tilt'), left * scale];
@@ -81,9 +82,13 @@ type Place = (forward: number, left: number, lift?: number) => Vec3;
 function drawGoal(goal: Goal, mark: string, at: Place) {
   const faded = mix(mark, 0.3);
   if (goal.kind === 'pose') {
-    const reach = goal.forward && goal.left ? 0.9 : 1.05;
-    const [x, y, z] = at(goal.forward * reach, goal.left * reach);
+    /* a turn is an arc around the pad; without a gyroscope it is a lean, a place for the dot */
+    const turns = goal.turn !== 0 && (app.demo || !!sensor.gyro);
+    const across = turns ? 0 : goal.turn;
+    const reach = goal.forward && across ? 0.9 : 1.05;
+    const [x, y, z] = at(goal.forward * reach, across * reach);
     disc(x, y, z, 0.34, mark);
+    if (turns) drawArcs(goal.turn, 0, 0.95, clamp(slideTurn() * goal.turn, 0, 1) * 0.95, mark, at);
     return;
   }
   const q = goal.gesture;
@@ -115,12 +120,16 @@ function drawGoal(goal: Goal, mark: string, at: Place) {
   if (spins) drawSpin(q, mark, at);
 }
 
-/** Two arcs around the pad, filling up as the phone turns. */
+/** The arcs fill up as the phone spins. */
 function drawSpin(q: Gesture, mark: string, at: Place) {
-  const faded = mix(mark, 0.3);
   const way = -q.scoop;
-  const start = q.side > 0 ? Math.PI : 0;
   const width = q.deep ? 1.75 : 0.95;
+  drawArcs(way, q.side > 0 ? Math.PI : 0, width, clamp(sensor.twist * way, 0, width), mark, at);
+}
+
+/** Two arrows around the pad, `width` long; `done` of it is filled. */
+function drawArcs(way: number, start: number, width: number, done: number, mark: string, at: Place) {
+  const faded = mix(mark, 0.3);
   const radius = RADIUS + 0.32;
   const point = (r: number, t: number) => at(r * Math.cos(start + way * t), r * Math.sin(start + way * t), 0.004);
   const arc = (half: number, color: string, t0: number, t1: number) => {
@@ -132,7 +141,6 @@ function drawSpin(q: Gesture, mark: string, at: Place) {
     const t = 0.12 + half;
     arc(0.09, faded, t, t + width);
     polygon([point(radius + 0.27, t + width), point(radius - 0.27, t + width), point(radius, t + width + 0.26)], faded);
-    const done = clamp(sensor.twist * way, 0, width);
     if (done > 0.05) arc(0.13, mark, t, t + done);
   }
 }

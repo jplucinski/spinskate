@@ -1,17 +1,20 @@
 import { lerp } from '../core/math';
 import { sensor } from '../input/sensor';
+import { FULL_TURN } from '../input/slide-turn';
 import { farSide, isGrindable, laneAt, SIDE_LINE, TABLE_EDGE } from './course';
 import { flick, pop } from './rider';
 import { app, nextObstacle, speedAt } from './state';
 import { type Gesture, gestureFor, laneFor, poseFor } from './tricks';
 
-function moveTo(forward: number, left: number, k: number) {
+/** `across` is a slide of the phone, in a grind a turn: 1 = as far as it goes to the left. */
+function moveTo(forward: number, across: number, k: number) {
   const g = app.run;
   if (g.phase !== 'roll' || g.sinceLanding < 0.9) sensor.twist *= 0.9;
   const grinding = g.phase === 'grind';
   sensor.forward = lerp(sensor.forward, forward, k);
-  sensor.left = lerp(sensor.left, grinding ? left : 0, k);
-  sensor.slide = lerp(sensor.slide, grinding ? 0 : left, k);
+  sensor.left = lerp(sensor.left, 0, k);
+  sensor.turn = lerp(sensor.turn, grinding ? across * FULL_TURN : 0, k);
+  sensor.slide = lerp(sensor.slide, grinding ? 0 : across, k);
 }
 
 function windUp(q: Gesture, press: number) {
@@ -38,8 +41,8 @@ export function demoRider() {
   const toGrind = isGrindable(o);
   if (o.kind === 'table') g.targetY = laneFor(o.want, app.stance) * TABLE_EDGE;
   if (toGrind && g.phase === 'grind') {
-    const [forward, left] = poseFor(o.want, farSide(o, laneAt(g.y)));
-    return moveTo(forward * 0.4, left * 0.4, 0.3);
+    const [forward, turn] = poseFor(o.want, farSide(o, laneAt(g.y)));
+    return moveTo(forward * 0.4, turn, 0.3);
   }
   const q = gestureFor(toGrind ? 'Ollie' : o.want, app.stance);
   const away = (o.x - g.x) / speedAt(g.x);

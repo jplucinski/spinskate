@@ -16,7 +16,7 @@ const tuneCount = $('#tune b');
 const ROWS: Record<Sense, [name: string, use: string]> = {
   tilt: ['Tilt', 'ollies, grinds'],
   slide: ['Slide', 'flips, steering'],
-  spin: ['Spin', 'shuvits, steering'],
+  spin: ['Spin', 'shuvits, slides'],
   stomp: ['Stomp', 'landing off stairs'],
 };
 

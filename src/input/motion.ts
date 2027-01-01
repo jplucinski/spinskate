@@ -212,7 +212,7 @@ function readFeet(moving: Vec2, dt: number, time: number) {
   readPress(forward, slide, dt, time);
 }
 
-/** Turning away takes the board off a curb. */
+/** Leaning away takes the board off a curb; turning lays it across. */
 const onCurb = () => app.run.phase === 'grind' && app.run.grindOn?.kind === 'curb';
 
 const steerTo = (y: number) => {
@@ -225,16 +225,16 @@ const strengthOf = (v: number, free: number, full: number) =>
 
 /**
  * Leaning the phone to a side turns the board, as on trucks. Turning the phone flat, like a handlebar, does the same.
- * A press or a jump only holds the steering for a moment.
+ * A press or a jump only holds the steering for a moment. In a grind turning lays the board across instead.
  */
 function steer(dt: number, time: number) {
   const { phase, targetY, sinceLanding } = app.run;
   const isPressing = !!sensor.press && (sensor.press.held < 0.5 || sensor.spinPeak > 2.5);
   const isFree = !isPressing && !sensor.window;
   /* in a grind a lean picks the grind; after it and after a landing there is a moment to level out */
-  const leans = isFree && phase === 'roll' && sinceLanding > 0.25;
+  const leans = isFree && ((phase === 'roll' && sinceLanding > 0.25) || (sensor.gyro && onCurb()));
   const lean = leans ? strengthOf(sensor.left * gain('tilt'), STEER.leanFree, STEER.leanFull) : 0;
-  const turn = sensor.gyro ? turnedBy(dt, time, isFree && (phase === 'roll' || onCurb())) : 0;
+  const turn = sensor.gyro ? turnedBy(dt, time, isFree && phase === 'roll') : 0;
   const strength = clamp(lean + strengthOf(turn, STEER.free, STEER.full), -1, 1);
   sensor.steer += (strength - sensor.steer) * ease(dt, 0.04);
   if (strength) steerTo(targetY + strength * STEER.speed * dt);
@@ -242,9 +242,14 @@ function steer(dt: number, time: number) {
 
 /** How far the phone is turned from straight ahead, radians. */
 function turnedBy(dt: number, time: number, isFree: boolean) {
-  /* after a shuvit the phone comes back from wherever the spin ended, and that is the new straight ahead */
-  const isSpinning = time - sensor.spunAt < 0.9 || app.run.phase === 'bail';
+  const { phase } = app.run;
+  const grinds = phase === 'grind';
+  /* after a shuvit or a slide the phone comes back from wherever it was, and that is the new straight ahead */
+  const isSpinning =
+    (time - sensor.spunAt < 0.9 && !sensor.window) || (!grinds && time - sensor.turnedAt < 0.9) || phase === 'bail';
   const turn = sensor.yaw - sensor.headingBase;
+  sensor.turn = turn;
+  if (grinds && Math.abs(turn) > STEER.free) sensor.turnedAt = time;
   /* nothing tells which way is straight ahead, so it follows the hand: a phone left a bit askew must not steer for long */
   if (isSpinning) sensor.headingBase += turn * ease(dt, 0.12);
   else if (isFree) sensor.headingBase += turn * ease(dt, 2.5);
@@ -263,7 +268,7 @@ function rejectSpin(slide: Slide | null) {
 }
 
 function trackTwist(foot: Press | FlickWindow) {
-  const twist = sensor.yaw - foot.yawStart;
+  const twist = sensor.yaw - clamp(sensor.yaw, ...foot.still);
   if (Math.abs(twist) > Math.abs(foot.twist)) foot.twist = twist;
   if (Math.abs(foot.twist) > TWIST.scoop) sensor.spunAt = now();
   foot.peakSpin = Math.max(foot.peakSpin || 0, Math.abs(sensor.spinRate));
@@ -291,7 +296,10 @@ function waitForFlick(w: FlickWindow, slide: Slide | null, time: number) {
   }
   if (time > w.end || (w.flip && (time > w.end - 0.12 || twist > deep + 0.12))) {
     sensor.window = null;
-    flick(w.flip, { scoop: twist > scoopLimit(w.asked, w.twist) ? -Math.sign(w.twist) : 0, deep: twist > deep }, w);
+    const scoop = twist > scoopLimit(w.asked, w.twist) ? -Math.sign(w.twist) : 0;
+    /* an ollie with a crooked hand: straight ahead stays where it was */
+    if (!scoop) sensor.spunAt = -9;
+    flick(w.flip, { scoop, deep: twist > deep }, w);
   }
 }
 
@@ -301,7 +309,8 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
   const least = LIMITS.press + LIMITS.pressLeaning * Math.abs(sensor.left);
   const side = forward < -least ? 1 : forward > least + 0.05 ? -1 : 0;
 
-  if (press && sensor.gyro) trackTwist(press);
+  /* in a grind a turn angles the board and is no scoop */
+  if (press && sensor.gyro && app.run.phase !== 'grind') trackTwist(press);
   if (press && slide) {
     if (!sensor.gyro && side === press.side) {
       /* no gyroscope: a slide with the tail down stands in for the scoop */
@@ -334,9 +343,10 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
       }
       return;
     }
-    /* shuvit: tap the tail down while spinning the phone; the scoop itself pops, no forward flick needed */
+    /* shuvit: tap the tail down while spinning the phone; the scoop itself pops, no forward flick needed. In a grind that is a pose. */
     if (
       sensor.gyro &&
+      app.run.phase !== 'grind' &&
       side === press.side &&
       press.held >= 0.04 &&
       Math.abs(press.twist) > scoopLimit(askedGesture(), press.twist) &&
@@ -359,7 +369,7 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
         scoop: 0,
         flip: 0,
         strong: false,
-        yawStart: sensor.yawBase,
+        still: [sensor.yawBase, sensor.yawBase],
         twist: 0,
       };
       playHaptic('notch');
@@ -373,14 +383,17 @@ function readPress(forward: number, slide: Slide | null, dt: number, time: numbe
 function openWindow(press: Press, time: number, length: number, quickness: number) {
   sensor.press = null;
   sensor.lastPop = time;
+  const grinds = app.run.phase === 'grind';
+  const { yaw, headingBase } = sensor;
   const w: FlickWindow = {
     end: time + length,
     extended: false,
     scoop: 0,
     flip: 0,
-    yawStart: press.yawStart,
-    twist: press.twist,
-    peakSpin: press.peakSpin,
+    /* out of a slide the phone comes back to straight: that is no shuvit yet */
+    still: grinds ? [Math.min(yaw, headingBase), Math.max(yaw, headingBase)] : press.still,
+    twist: grinds ? 0 : press.twist,
+    peakSpin: grinds ? 0 : press.peakSpin,
     quickness,
     asked: askedGesture(),
   };

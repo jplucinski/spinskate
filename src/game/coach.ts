@@ -22,7 +22,7 @@ export function coach(want: string, t: Trick) {
 
 /** What to show the player now: a pose to hold on the rail, or a gesture to make. */
 export type Goal =
-  { kind: 'pose'; forward: number; left: number } | { kind: 'gesture'; gesture: Gesture; toGrind: boolean };
+  { kind: 'pose'; forward: number; turn: number } | { kind: 'gesture'; gesture: Gesture; toGrind: boolean };
 
 /** The trick asked for or, in the wrong lane of a table, the nearest thing that works there. */
 export function reachableTrick() {
@@ -45,8 +45,8 @@ export function currentGoal(): Goal | null {
   const o = nextObstacle();
   const toGrind = !!o && isGrindable(o);
   if (toGrind && app.run.phase !== 'roll') {
-    const [forward, left] = poseFor(want, farSide(o, laneAt(app.run.y)));
-    return { kind: 'pose', forward, left };
+    const [forward, turn] = poseFor(want, farSide(o, laneAt(app.run.y)));
+    return { kind: 'pose', forward, turn };
   }
   return { kind: 'gesture', gesture: gestureFor(toGrind ? 'Ollie' : want, app.stance), toGrind };
 }

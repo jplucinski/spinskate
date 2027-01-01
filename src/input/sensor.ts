@@ -19,7 +19,8 @@ export interface Press {
   strong: boolean;
   /** strength of the sideways slide, m/s; unset until one was made */
   impulse?: number;
-  yawStart: number;
+  /** turned within these angles the phone has not spun yet */
+  still: Vec2;
   /** furthest flat rotation since the press began */
   twist: number;
   peakSpin?: number;
@@ -34,7 +35,7 @@ export interface FlickWindow {
   scoop: number;
   flip: number;
   impulse?: number;
-  yawStart: number;
+  still: Vec2;
   twist: number;
   peakSpin?: number;
   /** 0-1, speed of the forward flick */
@@ -81,6 +82,10 @@ export const sensor = {
   twist: 0,
   /** which way is straight ahead when steering by turning the phone */
   headingBase: 0,
+  /** turned flat from straight ahead, radians; lays the board across in a grind */
+  turn: 0,
+  /** when the phone was last held turned in a grind */
+  turnedAt: -9,
   /** steering now: 1 = hard left, -1 = hard right */
   steer: 0,
   /** when the phone was last spun for a shuvit */
@@ -120,7 +125,8 @@ export function quickForward() {
 
 export function releaseFeet() {
   sensor.headingBase = sensor.yaw;
-  sensor.steer = 0;
+  sensor.steer = sensor.turn = 0;
+  sensor.turnedAt = -9;
   sensor.spunAt = -9;
   sensor.press = null;
   sensor.window = null;

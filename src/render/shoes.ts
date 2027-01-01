@@ -4,6 +4,7 @@ import type { Vec2, Vec3 } from '../core/vector';
 import { viewport } from '../core/viewport';
 import { app, pavement } from '../game/state';
 import { sensor } from '../input/sensor';
+import { slideTurn } from '../input/slide-turn';
 import { line, polygon, polyline, sealed } from './shapes';
 import type { BoardPose } from './skateboard-pose';
 import { INCH, kick, PLY, SIZE, sag } from './skateboard-size';
@@ -47,7 +48,7 @@ export function drawShoes(pose: BoardPose) {
 }
 
 /** The feet slide on the deck along with the phone. */
-const footShift = () => clamp((app.run.phase === 'grind' ? sensor.left : sensor.slide) * 2, -1, 1);
+const footShift = () => clamp((app.run.phase === 'grind' ? slideTurn() * 0.3 : sensor.slide) * 2, -1, 1);
 
 function footPosition(foot: Foot, { place, z, lift, squash }: BoardPose, shift: number): Vec3 {
   const g = app.run;

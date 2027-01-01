@@ -17,12 +17,16 @@ export class PhoneSimulator {
   /** where the hands are taking it: sine of the tilt, forward and left */
   targetForward = 0;
   targetLeft = 0;
+  /** turned flat and held there, degrees to the left */
+  targetTurn = 0;
   upright = false;
   /** hands do not tip the phone perfectly straight: how much it leans left for each bit it tips forward */
   crooked = 0;
 
   private forward = 0;
   private left = 0;
+  private turn = 0;
+  private turnRate = 0;
   private fused: Vec2 = [0, 0];
   private slides: Timed[] = [];
   private twists: Timed[] = [];
@@ -79,6 +83,13 @@ export class PhoneSimulator {
         angular += ((t.size * Math.PI ** 2) / 2 / t.length ** 2) * Math.cos(Math.PI * u);
       }
     }
+    const turn = this.turn + (this.targetTurn * this.strength * DEG - this.turn) * 0.15;
+    const turnRate = (turn - this.turn) * 60;
+    yaw += turn;
+    rate += turnRate;
+    angular += (turnRate - this.turnRate) * 60;
+    this.turn = turn;
+    this.turnRate = turnRate;
     const offset = 0.05;
     sideways += angular * offset;
 

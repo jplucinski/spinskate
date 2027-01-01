@@ -43,6 +43,13 @@ function describe({ side, scoop, flip, deep }: Gesture) {
   return `${press}, flick ${flip ? `+ slide ${directionName(flip)}` : side > 0 ? 'forward' : 'back'}`;
 }
 
+/** How to hold the phone in a grind. */
+function describePose(forward: number, turn: number) {
+  const press = forward ? `press the ${forward > 0 ? 'nose' : 'tail'}` : '';
+  const across = turn ? `${sensor.gyro === false ? 'lean' : 'turn it'} ${directionName(turn)}` : '';
+  return [press, across].filter(Boolean).join(', ') || 'hold it flat and straight';
+}
+
 function grindPlace(o?: Obstacle) {
   if (o?.kind === 'rail') return 'rail';
   return o?.kind === 'table' ? 'table' : 'ledge';
@@ -56,7 +63,7 @@ function currentHint(): [title: string, detail: string] {
     const chosen = chosenSide();
     const [{ kind }] = sides;
     if (g.phase === 'grind')
-      return ['Tilt', kind === 'curb' ? 'to grind or slide, turn away to drop off' : 'any grind or slide'];
+      return ['Press or turn', kind === 'curb' ? 'to grind or slide, lean away to drop off' : 'any grind or slide'];
     if (kind === 'curb') return ['Slappy', 'turn into a curb, no ollie'];
     if (chosen) return [`Ollie to ${grindPlace(chosen)}`, 'then any grind or slide'];
     const [left, right] = sides.map(grindPlace);
@@ -65,7 +72,7 @@ function currentHint(): [title: string, detail: string] {
   const want = reachableTrick();
   const goal = currentGoal();
   if (!want || !goal) return [g.training ? 'All done' : 'Finish', ''];
-  if (goal.kind === 'pose') return [want, goal.forward || goal.left ? 'hold the tilt' : 'hold it flat'];
+  if (goal.kind === 'pose') return [want, describePose(goal.forward, goal.turn)];
   const o = nextObstacle();
   if (o?.kind === 'table' && !fitsLane(want, laneAt(g.targetY))) {
     return isManual(want)

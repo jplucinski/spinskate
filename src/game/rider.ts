@@ -3,6 +3,7 @@ import { clamp, ease, lerp } from '../core/math';
 import { gain } from '../input/sensitivity';
 import { sensor } from '../input/sensor';
 import { SLIDE } from '../input/slide';
+import { slideTurn } from '../input/slide-turn';
 import { coach } from './coach';
 import {
   farSide,
@@ -572,11 +573,9 @@ function grind(dt: number) {
   }
 
   /* a pose once taken is easier to keep than to enter */
-  const [poseForward, poseLeft] = (g.pose || '0,0').split(',').map(Number);
-  const [stay, enter] = [0.19 / gain('tilt'), 0.27 / gain('tilt')];
-  const axis = (v: number, held: number) =>
-    v > (held > 0 ? stay : enter) ? 1 : v < -(held < 0 ? stay : enter) ? -1 : 0;
-  const pose = `${axis(forward, poseForward)},${axis(left, poseLeft)}`;
+  const [poseForward, poseTurn] = (g.pose || '0,0').split(',').map(Number);
+  const axis = (v: number, held: number) => (v > (held > 0 ? 0.63 : 0.9) ? 1 : v < -(held < 0 ? 0.63 : 0.9) ? -1 : 0);
+  const pose = `${axis((forward * gain('tilt')) / 0.3, poseForward)},${axis(slideTurn(), poseTurn)}`;
   const named = (p: string) => grindFor(p, farSide(o, g.lane), o.kind === 'rail');
   if (pose !== g.candidatePose) {
     g.candidatePose = pose;

@@ -115,12 +115,12 @@ export function trickFor(scoop: number, flip: number, deep: boolean, stance: Sta
 }
 
 /**
- * The grind made by a pose of the phone, "forward,left". `far` is the side of the edge or rail across from the rider (1 = left):
+ * The grind made by a pose of the phone, "forward,turn": an end pressed down, and the phone turned flat, 1 = left. `far` is the side of the edge or rail across from the rider (1 = left):
  * the name follows from how the board lies on the obstacle, so it is the same for regular and goofy.
  */
 export function grindFor(pose: string, far: Side, rail: boolean): Entry<GrindName> {
-  const [forward, left] = pose.split(',');
-  const key = `${forward},${+left * far}`;
+  const [forward, turn] = pose.split(',');
+  const key = `${forward},${+turn * far}`;
   return (table(GRINDS)[key] ?? table(rail ? RAIL_SLIDES : EDGE_SLIDES)[key]) as Entry<GrindName>;
 }
 
@@ -131,7 +131,7 @@ export const laneFor = (name: string, stance: Stance): Lane => (isManual(name) ?
 export const fitsLane = (name: string, lane: Lane) => isManual(name) === !lane;
 
 /** The pose of the phone that makes a grind or a manual. */
-export function poseFor(name: string, far: Side): [forward: Sign, left: Sign] {
+export function poseFor(name: string, far: Side): [forward: Sign, turn: Sign] {
   if (isManual(name)) return [name === 'Manual' ? -1 : 1, 0];
   const key = grindKey(name);
   if (!key) throw new Error(`Unknown grind: ${name}`);

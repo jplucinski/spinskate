@@ -7,6 +7,7 @@ import { app, speedAt } from '../game/state';
 import { grindFor } from '../game/tricks';
 import { gain } from '../input/sensitivity';
 import { sensor, TWIST } from '../input/sensor';
+import { slideTurn } from '../input/slide-turn';
 import { AXLE, FLAT_HALF, kick, PLY, RIDE_HEIGHT, SIZE, TRUCK_X } from './skateboard-size';
 
 export interface BoardPose {
@@ -44,22 +45,21 @@ function contactIn(grind: string, on: Obstacle): [x: number, h: number] {
 }
 
 /** How the board lies in one named grind. */
-function shapeOf(forward: number, left: number, on: Obstacle) {
-  const [grind] = grindFor(`${forward},${left}`, farSide(on, app.run.lane), on.kind === 'rail');
+function shapeOf(forward: number, way: number, on: Obstacle) {
+  const [grind] = grindFor(`${forward},${way}`, farSide(on, app.run.lane), on.kind === 'rail');
   const [x, h] = contactIn(grind, on);
   const sliding = grind.includes('slide') ? 1 : 0;
-  /* the nose turns to the side the phone leans to */
-  const turn = left * (sliding ? 1.5 : 0.42);
+  /* the nose turns the way the phone is turned */
+  const turn = way * (sliding ? 1.5 : 0.42);
   return [x, h, turn, sliding];
 }
 
-/** The named grinds are only points on a map: any tilt in between puts the board in between. */
+/** The named grinds are only points on a map: any tilt and turn in between puts the board in between. */
 function grindShape(on: Obstacle) {
-  const full = 0.3 / gain('tilt');
-  const left = clamp(sensor.left / full, -1, 1);
-  const forward = clamp(sensor.forward / full, -1, 1);
-  const [f, l] = [Math.sign(forward), Math.sign(left)];
-  const [a, b] = [Math.abs(forward), Math.abs(left)];
+  const across = slideTurn();
+  const forward = clamp((sensor.forward * gain('tilt')) / 0.3, -1, 1);
+  const [f, l] = [Math.sign(forward), Math.sign(across)];
+  const [a, b] = [Math.abs(forward), Math.abs(across)];
   const corners: [number, number[]][] = [
     [(1 - a) * (1 - b), shapeOf(0, 0, on)],
     [a * (1 - b), shapeOf(f, 0, on)],

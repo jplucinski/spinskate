@@ -1,6 +1,6 @@
 {
   "name": "spinskate",
-  "version": "1.11.2",
+  "version": "1.12.0",
   "description": "A browser skateboarding game for phones, played by moving the phone.",
   "private": true,
   "type": "module",

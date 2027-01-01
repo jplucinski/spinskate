@@ -147,7 +147,7 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
 
   return (time: number) => {
     const g = app.run;
-    phone.targetForward = phone.targetLeft = 0;
+    phone.targetForward = phone.targetLeft = phone.targetTurn = 0;
     if (g.phase === 'bail') popped = null;
     const nearGround = g.speedZ < 0 && g.z - pavement(g.x) < 0.35;
     if (stomps && g.drop && !g.stomp && nearGround && time - knockedAt > 0.5) {
@@ -183,9 +183,9 @@ function createPlayer(phone: PhoneSimulator, stomps: boolean, sloppiness: number
       }
       if (g.phase === 'grind') {
         phone.crooked = 0;
-        const [forward, left] = poseFor(o.want, farSide(o, laneAt(g.y)));
+        const [forward, turn] = poseFor(o.want, farSide(o, laneAt(g.y)));
         phone.targetForward = forward * 0.4;
-        phone.targetLeft = left * 0.4;
+        phone.targetTurn = turn * 35;
       } else if (g.phase === 'roll' && away > 0 && away < 1.15) {
         const q = gestureFor(isGrindable(o) ? 'Ollie' : o.want, app.stance);
         if (away > 0.42) press(q);

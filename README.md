@@ -29,7 +29,8 @@ The table is for regular, left foot forward. Goofy is the mirror image: swap lef
 | Spin further                                                      | 360 tricks                                                  |
 | Tap and spin far, then slide left about a tenth of a second later | 360 flip                                                    |
 | Tip forward, then flick back                                      | Nollie                                                      |
-| Hold a tilt on an obstacle                                        | Grind or slide, depending on the pose                       |
+| Hold a tilt on an obstacle                                        | Grind                                                       |
+| Turn it flat on an obstacle, left or right                        | Slide, or an angled grind with an end pressed               |
 | Hold a tilt while rolling                                         | Manual                                                      |
 | Lean it left or right while rolling, or turn it flat, or slide it | Steer                                                       |
 | Back to flat                                                      | Land                                                        |
@@ -48,9 +49,9 @@ Between the main obstacles, a ledge and a rail stand along the sides of the pave
 
 ### Grinds and slides
 
-The name follows from how the board lies. Press one end to choose the truck, lean to choose where the nose points: over the obstacle or away from it.
+The name follows from how the board lies. Press one end to choose the truck, turn the phone flat to choose where the nose points: over the obstacle or away from it. The board turns the same way as the phone. A phone without a gyroscope leans instead.
 
-| Pressed | Held flat | Nose over the obstacle          | Nose away from it             |
+| Pressed | Straight  | Nose over the obstacle          | Nose away from it             |
 | ------- | --------- | ------------------------------- | ----------------------------- |
 | Nose    | Nosegrind | Crooked                         | Overcrook                     |
 | Tail    | 5-0       | Salad                           | Suski                         |
@@ -58,7 +59,7 @@ The name follows from how the board lies. Press one end to choose the truck, lea
 
 ### Curbs
 
-Low curbs take slappies: turn into one, without an ollie, and the trucks slap up onto it. Tilt for any grind or slide, turn away to drop off, or ollie out. A turn that is too weak only bumps the wheels.
+Low curbs take slappies: turn into one, without an ollie, and the trucks slap up onto it. Press or turn for any grind or slide, lean away to drop off, or ollie out. A turn that is too weak only bumps the wheels.
 
 ### Picnic tables
 
